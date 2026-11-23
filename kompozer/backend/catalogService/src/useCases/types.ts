@@ -79,7 +79,6 @@ export interface UpdateComponentInput {
   price?:          number;
   isAvailable?:    boolean;
   imageUrl?:       string;
-  dimensions?:     DimensionsDto;
   requestingUserId: string;        // [DS] tracked in published event
 }
 

@@ -348,6 +348,25 @@ describe('PUT /catalog/:id — richiede ADMIN', () => {
     expect(res.status).toBe(422);
     expect(res.body).toHaveProperty('error.code', 'VALIDATION_ERROR');
   });
+
+  it.each([
+    ['dimensions', { widthMm: 1000, heightMm: 20, depthMm: 300 }],
+    ['category',   ComponentCategory.KUBE],
+    ['Type',       ComponentType.MENSOLA],
+  ])('422 — %s immutabile (lo SKU deriva da category/Type/dimensions)', async (field, value) => {
+    const { app, repo } = buildApp();
+    const original = makeComponent({ id: 'c1', version: 1 });
+    await repo.save(original);
+
+    const res = await request(app)
+      .put('/catalog/c1')
+      .set('x-user-role', 'ADMIN')
+      .set('x-user-id', 'admin-001')
+      .send({ expectedVersion: 1, [field]: value });
+    expect(res.status).toBe(422);
+    expect(res.body).toHaveProperty('error.code', 'VALIDATION_ERROR');
+    expect(await repo.findById('c1')).toEqual(original);
+  });
 });
 
 describe('DELETE /catalog/:id — richiede ADMIN', () => {

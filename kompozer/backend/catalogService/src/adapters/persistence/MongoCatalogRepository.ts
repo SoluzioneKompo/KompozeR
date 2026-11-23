@@ -87,7 +87,6 @@ export class MongoCatalogRepository implements ComponentRepository {
           price:       component.price,
           isAvailable: component.isAvailable,
           imageUrl:    component.imageUrl,
-          dimensions:  component.dimensions,
           version:     component.version,
           updatedAt:   component.updatedAt,
         },

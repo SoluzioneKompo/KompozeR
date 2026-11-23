@@ -3,6 +3,10 @@
  *
  * Requires ADMIN role.
  *
+ * category/Type/dimensions are immutable: the SKU is derived from them, so
+ * changing them would leave a SKU that no longer matches the component.
+ * A different spec is a different component (create it, retire the old one).
+ *
  * [DS] Optimistic Concurrency Control:
  * The client must send expectedVersion.
  * If DB version differs, VersionConflictError (409) is thrown.
@@ -52,7 +56,6 @@ export class UpdateComponent {
       price:       newPrice,
       isAvailable: newIsAvailable,
       imageUrl:    input.imageUrl    ?? existing.imageUrl,
-      dimensions:  input.dimensions  ?? existing.dimensions,
       version:     existing.version + 1,  // [DS] increment version
       updatedAt:   now,
     };

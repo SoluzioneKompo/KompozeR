@@ -9,6 +9,8 @@
  *
  * `sku` is intentionally not accepted on create: CreateComponent derives it
  * from category/Type/dimensions (see domain/services/generateSku).
+ * For the same reason category/Type/dimensions are not accepted on update:
+ * the SKU identifies the spec, so different specs mean a different component.
  */
 import { z } from 'zod';
 import { ComponentCategory } from '../../domain/entities/ComponentCategory';
@@ -46,6 +48,5 @@ export const updateComponentSchema = z
     price: z.number().optional(),
     isAvailable: z.boolean().optional(),
     imageUrl: z.string().optional(),
-    dimensions: dimensionsSchema.optional(),
   })
   .strict();
