@@ -8,8 +8,30 @@
       "format": "Format",
       "button": "Export catalog",
       "exporting": "Exporting...",
-      "success": "Catalog exported (3 files, one per category)",
+      "success": "Catalog exported",
       "error": "Error exporting catalog"
+    },
+    "import": {
+      "button": "Import catalog",
+      "checking": "Checking file...",
+      "title": "Import catalog",
+      "hint": "Upload an .xlsx or .csv file with one row per component. To start, export the current catalog as XLSX and edit it: the SKU is generated from category, type and dimensions, the price is in euro (e.g. 19.90).",
+      "file": "File: {name}",
+      "warning": "The whole current catalog will be replaced by the file content. Components missing from the file will be deleted.",
+      "created": "New",
+      "updated": "Changed",
+      "removed": "Removed",
+      "unchanged": "Unchanged",
+      "totalAfter": "Components after import: {total}",
+      "noChanges": "The file matches the current catalog: nothing to change.",
+      "errorsTitle": "The file contains errors: fix them and upload it again. The catalog was not modified.",
+      "errorField": "Location",
+      "errorReason": "Problem",
+      "confirm": "Replace catalog",
+      "importing": "Importing...",
+      "cancel": "Cancel",
+      "success": "Catalog imported: {created} new, {updated} changed, {removed} removed",
+      "error": "Error importing catalog"
     },
     "modal": {
       "addComponent": "Add component",
@@ -29,8 +51,7 @@
       "width": "Width",
       "height": "Height",
       "depth": "Depth",
-      "imageUrl": "Image URL",
-      "compatibleCategory": "Compatible category"
+      "imageUrl": "Image URL"
     },
     "placeholders": {
       "name": "Component name",
@@ -38,7 +59,6 @@
       "description": "Component description",
       "imageUrl": "https://..."
     },
-    "none": "None",
     "filters": {
       "search": "Search",
       "category": "Category",

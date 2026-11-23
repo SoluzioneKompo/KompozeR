@@ -29,7 +29,6 @@ type ComponentDocType = {
   isAvailable:    boolean;
   imageUrl:       string;
   dimensions:     { widthMm: number; heightMm: number; depthMm: number };
-  compatibleWith: string[];
   version:        number;
   createdAt:      Date;
   updatedAt:      Date;
@@ -47,7 +46,6 @@ const componentSchema = new Schema<ComponentDocType>(
     isAvailable:    { type: Boolean, required: true, default: true, index: true },
     imageUrl:       { type: String, default: '' },
     dimensions:     { type: DimensionsSchema, required: true },
-    compatibleWith: { type: [String], default: [] },
     version:        { type: Number, required: true, default: 1 },
   },
   { timestamps: true, _id: false },

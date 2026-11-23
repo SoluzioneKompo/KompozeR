@@ -26,7 +26,6 @@ export interface CatalogItem {
     heightMm: number;
     depthMm: number;
   };
-  compatibleWith?: string[];
   version: number;
   createdAt?: string;
   updatedAt?: string;
@@ -38,4 +37,23 @@ export interface CatalogListDto {
   page: number;
   limit: number;
   totalPages: number;
+}
+
+/** File formats accepted by the bulk catalog import/export. */
+export type CatalogFileFormat = 'xlsx' | 'csv';
+
+/** Outcome of a catalog import (or of its dry-run preview). Lists hold SKUs. */
+export interface CatalogImportSummary {
+  dryRun: boolean;
+  created: string[];
+  updated: string[];
+  removed: string[];
+  unchanged: number;
+  total: number;
+}
+
+/** One validation problem of an import file ("row 12.price", "header", "file"). */
+export interface CatalogImportError {
+  field: string;
+  reason: string;
 }

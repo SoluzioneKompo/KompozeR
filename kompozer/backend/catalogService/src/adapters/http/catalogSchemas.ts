@@ -35,7 +35,6 @@ export const createComponentSchema = z
     isAvailable: z.boolean(),
     imageUrl: z.string().optional(),
     dimensions: dimensionsSchema,
-    compatibleWith: z.array(z.string()).optional(),
   })
   .strict();
 
@@ -48,6 +47,5 @@ export const updateComponentSchema = z
     isAvailable: z.boolean().optional(),
     imageUrl: z.string().optional(),
     dimensions: dimensionsSchema.optional(),
-    compatibleWith: z.array(z.string()).optional(),
   })
   .strict();

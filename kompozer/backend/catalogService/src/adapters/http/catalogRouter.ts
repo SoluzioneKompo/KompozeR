@@ -3,6 +3,8 @@
  * Roles:
  * - GET /catalog, GET /catalog/:id, GET /catalog/health are public.
  * - POST/PUT/DELETE catalog endpoints require ADMIN.
+ * - Bulk import (POST /catalog/import) and export (GET /catalog/export)
+ *   require ADMIN.
  *
  * ADMIN enforcement relies on X-User-Role injected by gateway after JWT
  * verification. This router never handles raw JWT tokens.
@@ -14,9 +16,14 @@ import { GetComponent }    from '../../useCases/GetComponent';
 import { CreateComponent } from '../../useCases/CreateComponent';
 import { UpdateComponent } from '../../useCases/UpdateComponent';
 import { DeleteComponent } from '../../useCases/DeleteComponent';
+import { ReplaceCatalog }  from '../../useCases/ReplaceCatalog';
+import { ExportCatalog }   from '../../useCases/ExportCatalog';
 import { ComponentCategory } from '../../domain/entities/ComponentCategory';
+import { ValidationError }   from '../../domain/entities/errors';
+import { CatalogFileFormat } from '../../domain/ports/CatalogFileCodec';
 import { validateBody } from './validateBody';
 import { createComponentSchema, updateComponentSchema } from './catalogSchemas';
+import { uploadCatalogFile } from './uploadCatalogFile';
 
 export interface CatalogRouterDeps {
   listComponents:  ListComponents;
@@ -24,6 +31,8 @@ export interface CatalogRouterDeps {
   createComponent: CreateComponent;
   updateComponent: UpdateComponent;
   deleteComponent: DeleteComponent;
+  replaceCatalog:  ReplaceCatalog;
+  exportCatalog:   ExportCatalog;
 }
 
 function requireAdmin(req: Request, res: Response, next: NextFunction): void {
@@ -57,6 +66,52 @@ export function buildCatalogRouter(deps: CatalogRouterDeps) {
   router.get('/health', (_req: Request, res: Response) => {
     res.json({ status: 'ok' });
   });
+
+  // GET /catalog/export?format=xlsx|csv - whole catalog as one file (ADMIN, before /:id).
+  router.get(
+    '/export',
+    requireAdmin,
+    wrap(async (req, res) => {
+      const format = req.query['format'] ?? 'xlsx';
+      if (format !== 'xlsx' && format !== 'csv') {
+        throw new ValidationError('Invalid export request', [{ field: 'format', reason: 'must be xlsx or csv' }]);
+      }
+      const result = await deps.exportCatalog.execute({ format });
+      logFor(req).info({ event: 'catalog.export.completed', format }, 'Catalog exported');
+      res.setHeader('Content-Type', result.contentType);
+      res.setHeader('Content-Disposition', `attachment; filename="${result.filename}"`);
+      res.send(result.file);
+    }),
+  );
+
+  // POST /catalog/import?dryRun=true|false - replace the whole catalog from a
+  // .csv/.xlsx file (ADMIN). Defaults to a dry run: actually writing requires
+  // an explicit dryRun=false, as the operation is destructive.
+  router.post(
+    '/import',
+    requireAdmin,
+    uploadCatalogFile,
+    wrap(async (req, res) => {
+      const dryRun = req.query['dryRun'] !== 'false';
+      const summary = await deps.replaceCatalog.execute({
+        file:             req.file!.buffer,
+        format:           res.locals['catalogFormat'] as CatalogFileFormat,
+        dryRun,
+        requestingUserId: req.headers['x-user-id'] as string,
+      });
+      logFor(req).info(
+        {
+          event:     dryRun ? 'catalog.import.previewed' : 'catalog.import.completed',
+          created:   summary.created.length,
+          updated:   summary.updated.length,
+          removed:   summary.removed.length,
+          unchanged: summary.unchanged,
+        },
+        dryRun ? 'Catalog import previewed' : 'Catalog replaced from file',
+      );
+      res.json(summary);
+    }),
+  );
 
   // GET /catalog - paginated and filtered list.
   router.get(

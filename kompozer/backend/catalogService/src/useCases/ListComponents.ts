@@ -6,31 +6,12 @@
  */
 import { ComponentRepository }                   from '../domain/ports/ComponentRepository';
 import { ComponentFilter }                        from '../domain/ports/ComponentFilter';
-import { ListComponentsInput, PaginatedComponentsDto, ComponentDto } from './types';
-import { Component }                              from '../domain/entities/Component';
+import { ListComponentsInput, PaginatedComponentsDto } from './types';
+import { toDto }                                  from './toDto';
 
 const DEFAULT_PAGE  = 1;
 const DEFAULT_LIMIT = 20;
 const MAX_LIMIT     = 100;
-
-function toDto(c: Component): ComponentDto {
-  return {
-    id:             c.id,
-    sku:            c.sku,
-    name:           c.name,
-    description:    c.description,
-    category:       c.category,
-    Type:           c.Type,
-    price:          c.price,
-    isAvailable:    c.isAvailable,
-    imageUrl:       c.imageUrl,
-    dimensions:     c.dimensions,
-    compatibleWith: c.compatibleWith,
-    version:        c.version,
-    createdAt:      c.createdAt.toISOString(),
-    updatedAt:      c.updatedAt.toISOString(),
-  };
-}
 
 export class ListComponents {
   constructor(private readonly componentRepo: ComponentRepository) {}

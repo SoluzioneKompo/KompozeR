@@ -8,14 +8,18 @@
  * Prerequisito: globalSetup ha eseguito il seed (devuser con ruolo ADMIN).
  *
  * Lo SKU e generato dal backend da category/Type/dimensions (non e piu
- * accettato dal client) — vedi domain/services/generateSku.
- * I dati NON vengono puliti: restano visibili in Compass (utile per debuggare).
+ * accettato dal client) — vedi domain/services/generateSku. Un componente per
+ * specifica: stesse specifiche → 409 DUPLICATE_COMPONENT.
+ * I dati NON vengono puliti: restano visibili in Compass (utile per debuggare),
+ * quindi ogni run usa una larghezza unica (WIDTH_MM) per non collidere.
  */
 
 export {};
 
 const BASE = 'http://localhost:3000';
-const SEARCH_TOKEN = `catalog-e2e-${Date.now()}`;
+const RUN = Date.now();
+const SEARCH_TOKEN = `catalog-e2e-${RUN}`;
+const WIDTH_MM = 10_000 + (RUN % 10_000_000);
 
 let adminToken = '';
 let baseToken  = '';
@@ -99,7 +103,6 @@ describe('[INT] Catalog — CRUD (ruolo ADMIN)', () => {
         isAvailable:    true,
         imageUrl:       '',
         dimensions:     { widthMm: 1, heightMm: 1, depthMm: 1 },
-        compatibleWith: [],
       }),
     });
     expect(res.status).toBe(403);
@@ -118,16 +121,13 @@ describe('[INT] Catalog — CRUD (ruolo ADMIN)', () => {
         price:          2500,           // 25,00 €
         isAvailable:    true,
         imageUrl:       '',
-        dimensions:     { widthMm: 800, heightMm: 20, depthMm: 300 },
-        compatibleWith: [],
+        dimensions:     { widthMm: WIDTH_MM, heightMm: 20, depthMm: 300 },
       }),
     });
     expect(res.status).toBe(201);
 
     const body = await res.json() as Record<string, unknown>;
-    // Suite non pulisce i dati tra le run: se le stesse specifiche esistono
-    // già, il backend aggiunge un suffisso numerico (vedi test successivo).
-    expect(body['sku']).toMatch(/^TONDO-SKU-RIPIANO-800x300(-\d+)?$/);
+    expect(body['sku']).toBe(`TONDO-SKU-RIPIANO-${WIDTH_MM}x300`);
     expect(body['price']).toBe(2500);
     expect(body['version']).toBe(1);      // OCC: parte da 1
     componentId = body['id'] as string;
@@ -135,7 +135,7 @@ describe('[INT] Catalog — CRUD (ruolo ADMIN)', () => {
     // → Compass: catalogdb.components — documento con version=1, price=2500
   });
 
-  it('POST /catalog → 201, stesse specifiche → SKU con suffisso numerico', async () => {
+  it('POST /catalog → 409 DUPLICATE_COMPONENT con le stesse specifiche (un componente per specifica)', async () => {
     const res = await fetch(`${BASE}/catalog`, {
       method:  'POST',
       headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${adminToken}` },
@@ -147,15 +147,14 @@ describe('[INT] Catalog — CRUD (ruolo ADMIN)', () => {
         price:          1000,
         isAvailable:    true,
         imageUrl:       '',
-        dimensions:     { widthMm: 800, heightMm: 20, depthMm: 300 }, // stesse specifiche del test precedente
-        compatibleWith: [],
+        dimensions:     { widthMm: WIDTH_MM, heightMm: 20, depthMm: 300 }, // stesse specifiche del test precedente
       }),
     });
-    expect(res.status).toBe(201);
+    expect(res.status).toBe(409);
 
-    const body = await res.json() as Record<string, unknown>;
-    expect(body['sku']).not.toBe(createdSku);
-    expect(body['sku']).toMatch(/^TONDO-SKU-RIPIANO-800x300-\d+$/);
+    const body = await res.json() as { error: { code: string; message: string } };
+    expect(body.error.code).toBe('DUPLICATE_COMPONENT');
+    expect(body.error.message).toContain(createdSku);
   });
 
   it('POST /catalog → 422 VALIDATION_ERROR con name vuoto', async () => {
@@ -171,7 +170,6 @@ describe('[INT] Catalog — CRUD (ruolo ADMIN)', () => {
         isAvailable:    true,
         imageUrl:       '',
         dimensions:     { widthMm: 1, heightMm: 1, depthMm: 1 },
-        compatibleWith: [],
       }),
     });
     expect(res.status).toBe(422);
@@ -195,7 +193,6 @@ describe('[INT] Catalog — CRUD (ruolo ADMIN)', () => {
         isAvailable:    true,
         imageUrl:       '',
         dimensions:     { widthMm: 1, heightMm: 1, depthMm: 1 },
-        compatibleWith: [],
       }),
     });
     expect(res.status).toBe(422);
@@ -217,14 +214,13 @@ describe('[INT] Catalog — CRUD (ruolo ADMIN)', () => {
         price:          2700,
         isAvailable:    true,
         imageUrl:       '',
-        dimensions:     { widthMm: 800, heightMm: 20, depthMm: 300 },
-        compatibleWith: [],
+        dimensions:     { widthMm: WIDTH_MM, heightMm: 20, depthMm: 300 },
       }),
     });
 
     expect(res.status).toBe(201);
     const body = await res.json() as Record<string, unknown>;
-    expect(body['sku']).toMatch(/^KUBE-SKU-RIPIANO-800x300(-\d+)?$/);
+    expect(body['sku']).toBe(`KUBE-SKU-RIPIANO-${WIDTH_MM}x300`);
     expect(body['category']).toBe('KUBE');
     kubeSku = body['sku'] as string;
   });
@@ -378,5 +374,95 @@ describe('[INT] Catalog — eliminazione', () => {
     const body = await res.json() as Record<string, unknown>;
     const error = body['error'] as Record<string, unknown>;
     expect(error['code']).toBe('COMPONENT_NOT_FOUND');
+  });
+});
+
+// ── Import / export massivo ──────────────────────────────────────────────────
+// Solo operazioni non distruttive: export, anteprima (dryRun) e file non validi.
+// Un import reale sostituirebbe il catalogo condiviso dagli altri test.
+
+async function catalogTotal(): Promise<number> {
+  const res = await fetch(`${BASE}/catalog?limit=1`, { headers: { Authorization: `Bearer ${adminToken}` } });
+  return ((await res.json()) as Record<string, number>)['total'];
+}
+
+function uploadForm(content: string, filename: string): FormData {
+  const form = new FormData();
+  form.append('file', new Blob([content]), filename);
+  return form;
+}
+
+const IMPORT_HEADER = 'category;Type;name;description;price;isAvailable;widthMm;heightMm;depthMm;imageUrl';
+
+describe('[INT] Catalog — import/export massivo (ruolo ADMIN)', () => {
+  it('GET /catalog/export → 403 con ruolo BASE', async () => {
+    const res = await fetch(`${BASE}/catalog/export`, { headers: { Authorization: `Bearer ${baseToken}` } });
+    expect(res.status).toBe(403);
+  });
+
+  it('POST /catalog/import → 403 con ruolo BASE', async () => {
+    const res = await fetch(`${BASE}/catalog/import?dryRun=true`, {
+      method:  'POST',
+      headers: { Authorization: `Bearer ${baseToken}` },
+      body:    uploadForm(`${IMPORT_HEADER}\n`, 'catalogo.csv'),
+    });
+    expect(res.status).toBe(403);
+  });
+
+  it('GET /catalog/export?format=csv → allegato con una riga per componente, attraverso il gateway', async () => {
+    const res = await fetch(`${BASE}/catalog/export?format=csv`, { headers: { Authorization: `Bearer ${adminToken}` } });
+    expect(res.status).toBe(200);
+    expect(res.headers.get('content-disposition')).toMatch(/^attachment; filename="catalogo-\d{4}-\d{2}-\d{2}\.csv"$/);
+
+    const lines = (await res.text()).replace(/^﻿/, '').trim().split('\r\n');
+    expect(lines[0]).toBe(IMPORT_HEADER);
+    expect(lines.length - 1).toBe(await catalogTotal());
+  });
+
+  it('GET /catalog/export?format=xlsx → workbook binario integro (firma zip)', async () => {
+    const res = await fetch(`${BASE}/catalog/export?format=xlsx`, { headers: { Authorization: `Bearer ${adminToken}` } });
+    expect(res.status).toBe(200);
+    const bytes = new Uint8Array(await res.arrayBuffer());
+    expect([...bytes.slice(0, 2)]).toEqual([0x50, 0x4b]); // "PK"
+  });
+
+  it('POST /catalog/import?dryRun=true → anteprima attraverso il gateway (multipart), nessuna scrittura', async () => {
+    const before = await catalogTotal();
+    const sku = `KUBE-SKU-MENSOLA-${WIDTH_MM}x123`; // misura che non esiste nel catalogo
+    const csv = `${IMPORT_HEADER}\nKUBE;MENSOLA;Mensola e2e;;9,90;si;${WIDTH_MM};20;123;\n`;
+
+    const res = await fetch(`${BASE}/catalog/import?dryRun=true`, {
+      method:  'POST',
+      headers: { Authorization: `Bearer ${adminToken}` },
+      body:    uploadForm(csv, 'catalogo.csv'),
+    });
+    expect(res.status).toBe(200);
+    const body = await res.json() as Record<string, unknown>;
+    expect(body['dryRun']).toBe(true);
+    expect(body['created']).toEqual([sku]);
+    expect(body['total']).toBe(1);
+    expect(await catalogTotal()).toBe(before);
+  });
+
+  it('POST /catalog/import → 422 con dettagli per cella su file non valido, catalogo intatto', async () => {
+    const before = await catalogTotal();
+    const res = await fetch(`${BASE}/catalog/import?dryRun=false`, {
+      method:  'POST',
+      headers: { Authorization: `Bearer ${adminToken}` },
+      body:    uploadForm(`${IMPORT_HEADER}\nTONDO;RIPIANO;R;;19,999;true;800;20;300;\n`, 'catalogo.csv'),
+    });
+    expect(res.status).toBe(422);
+    const body = await res.json() as { error: { details: { field: string }[] } };
+    expect(body.error.details.map((d) => d.field)).toEqual(['row 2.price']);
+    expect(await catalogTotal()).toBe(before);
+  });
+
+  it('POST /catalog/import → 400 su estensione non supportata', async () => {
+    const res = await fetch(`${BASE}/catalog/import`, {
+      method:  'POST',
+      headers: { Authorization: `Bearer ${adminToken}` },
+      body:    uploadForm('x', 'catalogo.pdf'),
+    });
+    expect(res.status).toBe(400);
   });
 });

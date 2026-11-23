@@ -8,8 +8,30 @@
       "format": "Formato",
       "button": "Esporta catalogo",
       "exporting": "Esportazione...",
-      "success": "Catalogo esportato (3 file, uno per categoria)",
+      "success": "Catalogo esportato",
       "error": "Errore esportazione catalogo"
+    },
+    "import": {
+      "button": "Importa catalogo",
+      "checking": "Verifica file...",
+      "title": "Importa catalogo",
+      "hint": "Carica un file .xlsx o .csv con una riga per componente. Per partire, esporta il catalogo attuale in XLSX e modificalo: lo SKU viene generato automaticamente da categoria, tipo e dimensioni, il prezzo è in euro (es. 19,90).",
+      "file": "File: {name}",
+      "warning": "L'intero catalogo attuale verrà sostituito dal contenuto del file. I componenti non presenti nel file verranno eliminati.",
+      "created": "Nuovi",
+      "updated": "Modificati",
+      "removed": "Rimossi",
+      "unchanged": "Invariati",
+      "totalAfter": "Componenti dopo l'import: {total}",
+      "noChanges": "Il file coincide con il catalogo attuale: nessuna modifica.",
+      "errorsTitle": "Il file contiene errori: correggili e ricaricalo. Il catalogo non è stato modificato.",
+      "errorField": "Posizione",
+      "errorReason": "Problema",
+      "confirm": "Sostituisci catalogo",
+      "importing": "Importazione...",
+      "cancel": "Annulla",
+      "success": "Catalogo importato: {created} nuovi, {updated} modificati, {removed} rimossi",
+      "error": "Errore importazione catalogo"
     },
     "modal": {
       "addComponent": "Aggiungi componente",
@@ -29,8 +51,7 @@
       "width": "Larghezza",
       "height": "Altezza",
       "depth": "Profondita",
-      "imageUrl": "URL Immagine",
-      "compatibleCategory": "Compatibile con categoria"
+      "imageUrl": "URL Immagine"
     },
     "placeholders": {
       "name": "Nome componente",
@@ -38,7 +59,6 @@
       "description": "Descrizione componente",
       "imageUrl": "https://..."
     },
-    "none": "Nessuna",
     "filters": {
       "search": "Ricerca",
       "category": "Categoria",

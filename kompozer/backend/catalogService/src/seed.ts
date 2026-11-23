@@ -22,7 +22,6 @@ type SeedComponent = {
   isAvailable: boolean;
   imageUrl?: string;
   dimensions: SeedDimensions;
-  compatibleWith?: string[];
 };
 
 type SeedFile = {
@@ -35,7 +34,6 @@ const SEED_FILE_NAMES = [
   'CATALOG-SEED-TONDO.json',
   'CATALOG-SEED-QUADRO.json',
 ];
-const CATEGORY_TOKENS = Object.values(ComponentCategory) as string[];
 const CONNECT_RETRIES = Number(process.env['SEED_CONNECT_RETRIES'] ?? 20);
 const CONNECT_RETRY_DELAY_MS = Number(process.env['SEED_CONNECT_RETRY_DELAY_MS'] ?? 2000);
 
@@ -94,7 +92,6 @@ function validateComponent(input: SeedComponent): SeedComponent {
       heightMm,
       depthMm,
     },
-    compatibleWith: (input.compatibleWith ?? []).map((v) => v.trim()).filter(Boolean),
   };
 }
 
@@ -110,45 +107,6 @@ function readSeedFile(): SeedComponent[] {
     allComponents.push(...parsed.components);
   }
   return allComponents;
-}
-
-function expandCompatibleWith(
-  component: SeedComponent,
-  allSeedComponents: SeedComponent[],
-  allSkus: Set<string>,
-): string[] {
-  const skusByCategory = new Map<ComponentCategory, string[]>();
-
-  for (const seedComp of allSeedComponents) {
-    const current = skusByCategory.get(seedComp.category) ?? [];
-    current.push(seedComp.sku);
-    skusByCategory.set(seedComp.category, current);
-  }
-
-  const expanded = new Set<string>();
-  for (const token of component.compatibleWith ?? []) {
-    if (CATEGORY_TOKENS.includes(token)) {
-      const category = token as ComponentCategory;
-      const skus = skusByCategory.get(category) ?? [];
-      for (const sku of skus) {
-        if (sku !== component.sku) {
-          expanded.add(sku);
-        }
-      }
-      continue;
-    }
-
-    if (!allSkus.has(token)) {
-      throw new Error(
-        `[seed] ${component.sku}: token compatibleWith "${token}" non riconosciuto. Usa SKU esistente o category valida (${CATEGORY_TOKENS.join(', ')})`,
-      );
-    }
-    if (token !== component.sku) {
-      expanded.add(token);
-    }
-  }
-
-  return Array.from(expanded);
 }
 
 async function seed(): Promise<void> {
@@ -168,24 +126,29 @@ async function seed(): Promise<void> {
   }
 
   for (const item of items) {
-    const compatibleWith = expandCompatibleWith(item, items, seen);
-
     const now = new Date();
     const existing = await ComponentModel.findOne({ sku: item.sku }).lean();
 
     if (existing) {
-      await ComponentModel.findByIdAndUpdate(existing._id, {
-        name: item.name,
-        description: item.description,
-        category: item.category,
-        Type: item.Type,
-        price: item.price,
-        isAvailable: item.isAvailable,
-        imageUrl: item.imageUrl,
-        dimensions: item.dimensions,
-        compatibleWith,
-        updatedAt: now,
-      });
+      await ComponentModel.findByIdAndUpdate(
+        existing._id,
+        {
+          $set: {
+            name: item.name,
+            description: item.description,
+            category: item.category,
+            Type: item.Type,
+            price: item.price,
+            isAvailable: item.isAvailable,
+            imageUrl: item.imageUrl,
+            dimensions: item.dimensions,
+            updatedAt: now,
+          },
+          // Legacy field dropped from the model.
+          $unset: { compatibleWith: '' },
+        },
+        { strict: false },
+      );
       updated += 1;
       console.log(`[seed] aggiornato: ${item.sku}`);
       continue;
@@ -202,7 +165,6 @@ async function seed(): Promise<void> {
       isAvailable: item.isAvailable,
       imageUrl: item.imageUrl,
       dimensions: item.dimensions,
-      compatibleWith,
       version: 1,
       createdAt: now,
       updatedAt: now,

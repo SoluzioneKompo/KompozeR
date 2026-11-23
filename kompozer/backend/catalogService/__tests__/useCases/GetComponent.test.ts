@@ -43,11 +43,11 @@ describe('GetComponent', () => {
     expect(dto.version).toBe(3);
   });
 
-  it('restituisce il campo compatibleWith', async () => {
+  it('non espone il campo compatibleWith', async () => {
     const { repo, uc } = makeUseCase();
-    await repo.save(makeComponent({ id: 'a', compatibleWith: ['SKU-B', 'SKU-C'] }));
+    await repo.save(makeComponent({ id: 'a' }));
 
     const dto = await uc.execute({ id: 'a' });
-    expect(dto.compatibleWith).toEqual(['SKU-B', 'SKU-C']);
+    expect(dto).not.toHaveProperty('compatibleWith');
   });
 });

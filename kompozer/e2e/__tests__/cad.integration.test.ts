@@ -19,31 +19,37 @@
 export {};
 
 const BASE = 'http://localhost:3000';
-const RUN  = Date.now(); // univoco per ogni run — evita conflitti su SKU
+const RUN  = Date.now(); // univoco per ogni run
 
 let adminToken = '';
 let userToken  = '';
 let otherUserToken = '';
 let configurationId = '';
 
-// Componenti seedati per questo run
-const ripiano800Sku  = `INT-RIP-800-${RUN}`;
-const piedino120Sku  = `INT-PIE-120-${RUN}`;
-const terminale40Sku = `INT-TER-040-${RUN}`;
-const montante300Sku = `INT-MON-300-${RUN}`;
-const montante120Sku = `INT-MON-120-${RUN}`;
+// Componenti richiesti dal CAD. Lo SKU è generato dal backend da
+// category/Type/dimensions (un componente per specifica), quindi è noto a priori:
+// i ripiani sono identificati da larghezza x profondità, gli altri dall'altezza.
+const ripiano800Sku  = 'TONDO-SKU-RIPIANO-800x300';
+const piedino120Sku  = 'TONDO-SKU-PIEDINO-120';
+const terminale40Sku = 'TONDO-SKU-TERMINALE-40';
+const montante300Sku = 'TONDO-SKU-MONTANTE-300';
+const montante120Sku = 'TONDO-SKU-MONTANTE-120';
 
 async function json<T = Record<string, unknown>>(res: Response): Promise<T> {
   return res.json() as Promise<T>;
 }
 
+/**
+ * Assicura che il componente esista: 201 (creato ora) o 409 DUPLICATE_COMPONENT
+ * (già presente dal seed o da una run precedente) vanno entrambi bene.
+ */
 async function createComponent(token: string, body: Record<string, unknown>) {
   const res = await fetch(`${BASE}/catalog`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
     body: JSON.stringify(body),
   });
-  if (!res.ok) {
+  if (!res.ok && res.status !== 409) {
     const text = await res.text();
     throw new Error(`Seed component failed (${res.status}): ${text}`);
   }
@@ -105,36 +111,36 @@ beforeAll(async () => {
   }
   otherUserToken = ((await json(otherUserRes)) as Record<string, string>)['token'];
 
-  // 3. Seed componenti TONDO nel catalogo (idempotente per SKU univoco per run)
+  // 3. Componenti TONDO nel catalogo (idempotente: 409 se già presenti)
   await createComponent(adminToken, {
-    sku: ripiano800Sku, name: 'Ripiano TONDO 800mm (INT)',
+    name: 'Ripiano TONDO 800mm (INT)',
     description: 'Integration test', category: 'TONDO', Type: 'RIPIANO',
     price: 3490, isAvailable: true, imageUrl: '',
-    dimensions: { widthMm: 800, heightMm: 20, depthMm: 300 }, compatibleWith: [],
+    dimensions: { widthMm: 800, heightMm: 20, depthMm: 300 },
   });
   await createComponent(adminToken, {
-    sku: piedino120Sku, name: 'Piedino TONDO 120mm (INT)',
+    name: 'Piedino TONDO 120mm (INT)',
     description: 'Integration test', category: 'TONDO', Type: 'PIEDINO',
     price: 490, isAvailable: true, imageUrl: '',
-    dimensions: { widthMm: 40, heightMm: 120, depthMm: 40 }, compatibleWith: [],
+    dimensions: { widthMm: 0, heightMm: 120, depthMm: 0 },
   });
   await createComponent(adminToken, {
-    sku: terminale40Sku, name: 'Terminale TONDO 40mm (INT)',
+    name: 'Terminale TONDO 40mm (INT)',
     description: 'Integration test', category: 'TONDO', Type: 'TERMINALE',
     price: 390, isAvailable: true, imageUrl: '',
-    dimensions: { widthMm: 40, heightMm: 40, depthMm: 40 }, compatibleWith: [],
+    dimensions: { widthMm: 0, heightMm: 40, depthMm: 0 },
   });
   await createComponent(adminToken, {
-    sku: montante300Sku, name: 'Montante TONDO 300mm (INT)',
+    name: 'Montante TONDO 300mm (INT)',
     description: 'Integration test', category: 'TONDO', Type: 'MONTANTE',
     price: 1490, isAvailable: true, imageUrl: '',
-    dimensions: { widthMm: 40, heightMm: 300, depthMm: 40 }, compatibleWith: [],
+    dimensions: { widthMm: 0, heightMm: 300, depthMm: 0 },
   });
   await createComponent(adminToken, {
-    sku: montante120Sku, name: 'Montante TONDO 120mm (INT)',
+    name: 'Montante TONDO 120mm (INT)',
     description: 'Integration test', category: 'TONDO', Type: 'MONTANTE',
     price: 990, isAvailable: true, imageUrl: '',
-    dimensions: { widthMm: 40, heightMm: 120, depthMm: 40 }, compatibleWith: [],
+    dimensions: { widthMm: 0, heightMm: 120, depthMm: 0 },
   });
 }, 30000);
 
@@ -285,49 +291,49 @@ describe('[INT] CAD — categoria QUADRO con ripiani intelligenti (adiacenza)', 
   // Componenti QUADRO seedati per questo run: sia RIPIANO normale sia le
   // varianti "intelligenti" (RIPIANO_BORDO / RIPIANO_INTERMEDIO), stessa
   // larghezza — così una colonna può passare dinamicamente dall'uno all'altro.
-  const ripianoSku    = `INT-QRIP-800-${RUN}`;
-  const bordoSku      = `INT-QBORDO-800-${RUN}`;
-  const intermezzoSku = `INT-QINT-800-${RUN}`;
-  const quadroPiedinSku = `INT-QPIE-120-${RUN}`;
-  const quadroMontSku   = `INT-QMON-300-${RUN}`;
-  const quadroTermSku   = `INT-QTER-040-${RUN}`;
+  const ripianoSku    = 'QUADRO-SKU-RIPIANO-800x200';
+  const bordoSku      = 'QUADRO-SKU-BORDO-800x200';
+  const intermezzoSku = 'QUADRO-SKU-INT-800x200';
+  const quadroPiedinSku = 'QUADRO-SKU-PIEDINO-120';
+  const quadroMontSku   = 'QUADRO-SKU-MONTANTE-300';
+  const quadroTermSku   = 'QUADRO-SKU-TERMINALE-40';
 
   beforeAll(async () => {
     await createComponent(adminToken, {
-      sku: ripianoSku, name: 'Ripiano QUADRO 800mm',
+      name: 'Ripiano QUADRO 800mm',
       description: 'e2e', category: 'QUADRO', Type: 'RIPIANO',
       price: 950, isAvailable: true, imageUrl: '',
-      dimensions: { widthMm: 800, heightMm: 18, depthMm: 200 }, compatibleWith: [],
+      dimensions: { widthMm: 800, heightMm: 18, depthMm: 200 },
     });
     await createComponent(adminToken, {
-      sku: bordoSku, name: 'Ripiano Bordo QUADRO 800mm',
+      name: 'Ripiano Bordo QUADRO 800mm',
       description: 'e2e', category: 'QUADRO', Type: 'RIPIANO_BORDO',
       price: 1000, isAvailable: true, imageUrl: '',
-      dimensions: { widthMm: 800, heightMm: 18, depthMm: 200 }, compatibleWith: [],
+      dimensions: { widthMm: 800, heightMm: 18, depthMm: 200 },
     });
     await createComponent(adminToken, {
-      sku: intermezzoSku, name: 'Ripiano Intermezzo QUADRO 800mm',
+      name: 'Ripiano Intermezzo QUADRO 800mm',
       description: 'e2e', category: 'QUADRO', Type: 'RIPIANO_INTERMEDIO',
       price: 900, isAvailable: true, imageUrl: '',
-      dimensions: { widthMm: 800, heightMm: 18, depthMm: 200 }, compatibleWith: [],
+      dimensions: { widthMm: 800, heightMm: 18, depthMm: 200 },
     });
     await createComponent(adminToken, {
-      sku: quadroPiedinSku, name: 'Piedino QUADRO 120mm',
+      name: 'Piedino QUADRO 120mm',
       description: 'e2e', category: 'QUADRO', Type: 'PIEDINO',
       price: 490, isAvailable: true, imageUrl: '',
-      dimensions: { widthMm: 0, heightMm: 120, depthMm: 0 }, compatibleWith: [],
+      dimensions: { widthMm: 0, heightMm: 120, depthMm: 0 },
     });
     await createComponent(adminToken, {
-      sku: quadroMontSku, name: 'Montante QUADRO 300mm',
+      name: 'Montante QUADRO 300mm',
       description: 'e2e', category: 'QUADRO', Type: 'MONTANTE',
       price: 1490, isAvailable: true, imageUrl: '',
-      dimensions: { widthMm: 0, heightMm: 300, depthMm: 0 }, compatibleWith: [],
+      dimensions: { widthMm: 0, heightMm: 300, depthMm: 0 },
     });
     await createComponent(adminToken, {
-      sku: quadroTermSku, name: 'Terminale QUADRO 40mm',
+      name: 'Terminale QUADRO 40mm',
       description: 'e2e', category: 'QUADRO', Type: 'TERMINALE',
       price: 390, isAvailable: true, imageUrl: '',
-      dimensions: { widthMm: 0, heightMm: 40, depthMm: 0 }, compatibleWith: [],
+      dimensions: { widthMm: 0, heightMm: 40, depthMm: 0 },
     });
   }, 30000);
 

@@ -4,12 +4,12 @@ import { onMounted, reactive, ref, computed } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { catalogService, type CatalogListParams } from '@/services/catalogService';
 import { useNotificationStore } from '@/store/notificationStore';
-import type { CatalogItem } from '@/types/catalog';
+import type { CatalogItem, CatalogFileFormat, CatalogImportSummary, CatalogImportError } from '@/types/catalog';
 import { ApiError } from '@/types/api';
 import { groupCatalog, dimensionLabel, categoryLabel, typeLabel, type TypeGroup, type CategoryGroup } from '@/utils/catalogGrouping';
 import { formatCurrencyFromCents } from '@/i18n/format';
 import { previewSku } from '@/utils/skuGenerator';
-import { exportCatalogByCategory, type CatalogExportFormat } from '@/utils/catalogExport';
+import { downloadBlob } from '@/utils/downloadBlob';
 
 const { t } = useI18n();
 const notifications = useNotificationStore();
@@ -26,8 +26,20 @@ const categoryFilter = ref('');
 const availableOnly = ref(false);
 
 const isCreateModalOpen = ref(false);
-const exportFormat = ref<CatalogExportFormat>('json');
+const exportFormat = ref<CatalogFileFormat>('xlsx');
 const exporting = ref(false);
+
+// Bulk import: file chosen -> dry-run preview in a modal -> explicit confirm.
+const importInput = ref<HTMLInputElement | null>(null);
+const importFile = ref<File | null>(null);
+const importPreview = ref<CatalogImportSummary | null>(null);
+const importErrors = ref<CatalogImportError[]>([]);
+const importChecking = ref(false);
+const importing = ref(false);
+const importHasChanges = computed<boolean>(() => {
+  const p = importPreview.value;
+  return !!p && p.created.length + p.updated.length + p.removed.length > 0;
+});
 
 const createForm = reactive({
   name: '',
@@ -40,7 +52,6 @@ const createForm = reactive({
   widthMm: '0',
   heightMm: '0',
   depthMm: '0',
-  compatibleCategory: '',
 });
 
 const editCommercial = reactive<Record<string, { priceEuro: string; isAvailable: boolean }>>({});
@@ -138,17 +149,82 @@ async function load(): Promise<void> {
   }
 }
 
-/** Downloads the full catalog as 3 files (one per category) in the selected format. */
+/** Downloads the full catalog as a single file, re-importable as is. */
 async function exportCatalog(): Promise<void> {
   exporting.value = true;
   try {
-    await exportCatalogByCategory(exportFormat.value);
+    const { blob, filename } = await catalogService.exportFile(exportFormat.value);
+    downloadBlob(blob, filename ?? `catalogo.${exportFormat.value}`);
     notifications.addToast('success', t('admin.catalog.export.success'));
   } catch (e) {
     const msg = e instanceof ApiError ? e.message : t('admin.catalog.export.error');
     notifications.addToast('error', msg);
   } finally {
     exporting.value = false;
+  }
+}
+
+/** Opens the native file picker for the catalog import. */
+function chooseImportFile(): void {
+  importInput.value?.click();
+}
+
+/** Extracts the per-cell validation errors of a 422 import response. */
+function importErrorsOf(e: unknown): CatalogImportError[] {
+  if (!(e instanceof ApiError) || e.code !== 'VALIDATION_ERROR' || !Array.isArray(e.details)) return [];
+  return e.details as CatalogImportError[];
+}
+
+/** Uploads the chosen file as a dry run and opens the preview modal (summary or errors). */
+async function onImportFileChosen(event: Event): Promise<void> {
+  const input = event.target as HTMLInputElement;
+  const file = input.files?.[0];
+  input.value = ''; // allow re-selecting the same file after fixing it
+  if (!file) return;
+
+  importFile.value = file;
+  importPreview.value = null;
+  importErrors.value = [];
+  importChecking.value = true;
+  try {
+    importPreview.value = await catalogService.importFile(file, true);
+  } catch (e) {
+    importErrors.value = importErrorsOf(e);
+    if (importErrors.value.length === 0) {
+      importFile.value = null;
+      notifications.addToast('error', e instanceof ApiError ? e.message : t('admin.catalog.import.error'));
+    }
+  } finally {
+    importChecking.value = false;
+  }
+}
+
+function closeImportModal(): void {
+  importFile.value = null;
+  importPreview.value = null;
+  importErrors.value = [];
+}
+
+/** Replaces the whole catalog with the previewed file, then reloads the list. */
+async function confirmImport(): Promise<void> {
+  if (!importFile.value) return;
+  importing.value = true;
+  try {
+    const summary = await catalogService.importFile(importFile.value, false);
+    notifications.addToast('success', t('admin.catalog.import.success', {
+      created: summary.created.length,
+      updated: summary.updated.length,
+      removed: summary.removed.length,
+    }));
+    closeImportModal();
+    await load();
+  } catch (e) {
+    importErrors.value = importErrorsOf(e);
+    if (importErrors.value.length === 0) {
+      notifications.addToast('error', e instanceof ApiError ? e.message : t('admin.catalog.import.error'));
+    }
+  } finally {
+    importing.value = false;
   }
 }
 
@@ -164,7 +240,6 @@ function resetCreateForm(): void {
   createForm.widthMm = '0';
   createForm.heightMm = '0';
   createForm.depthMm = '0';
-  createForm.compatibleCategory = '';
 }
 
 /** Opens creation modal and prepares a clean form state. */
@@ -182,8 +257,6 @@ function closeCreateModal(): void {
 async function createComponent(): Promise<void> {
   creating.value = true;
   try {
-    const compatibleWith = createForm.compatibleCategory ? [createForm.compatibleCategory] : [];
-
     const created = await catalogService.create({
       name: createForm.name.trim(),
       description: createForm.description.trim(),
@@ -197,7 +270,6 @@ async function createComponent(): Promise<void> {
         heightMm: parseNonNegativeInt(createForm.heightMm, t('admin.catalog.fields.height')),
         depthMm: parseNonNegativeInt(createForm.depthMm, t('admin.catalog.fields.depth')),
       },
-      compatibleWith,
     });
 
     notifications.addToast('success', t('admin.catalog.toasts.created', { sku: created.sku }));
@@ -272,15 +344,91 @@ async function deleteComponent(item: CatalogItem): Promise<void> {
         <label class="field export-format">
           <span class="field__label">{{ t('admin.catalog.export.format') }}</span>
           <select v-model="exportFormat" class="field__input">
-            <option value="json">JSON</option>
+            <option value="xlsx">XLSX</option>
             <option value="csv">CSV</option>
           </select>
         </label>
         <button class="btn btn--light" :disabled="exporting" @click="exportCatalog">
           {{ exporting ? t('admin.catalog.export.exporting') : t('admin.catalog.export.button') }}
         </button>
+        <button class="btn btn--light" :disabled="importChecking || importing" @click="chooseImportFile">
+          {{ importChecking ? t('admin.catalog.import.checking') : t('admin.catalog.import.button') }}
+        </button>
+        <input
+          ref="importInput"
+          type="file"
+          accept=".xlsx,.csv"
+          class="visually-hidden"
+          tabindex="-1"
+          aria-hidden="true"
+          @change="onImportFileChosen"
+        />
       </div>
     </header>
+
+    <div v-if="importFile && (importPreview || importErrors.length > 0)" class="modal-overlay" @click.self="!importing && closeImportModal()">
+      <section class="modal-card modal-card--narrow" role="dialog" aria-modal="true" :aria-label="t('admin.catalog.import.title')">
+        <div class="modal-header">
+          <h2>{{ t('admin.catalog.import.title') }}</h2>
+          <button class="btn btn--light" :disabled="importing" @click="closeImportModal">{{ t('admin.catalog.modal.close') }}</button>
+        </div>
+        <p class="required-note">{{ t('admin.catalog.import.hint') }}</p>
+        <p class="import-file">{{ t('admin.catalog.import.file', { name: importFile.name }) }}</p>
+
+        <template v-if="importErrors.length > 0">
+          <p class="error" role="alert">{{ t('admin.catalog.import.errorsTitle') }}</p>
+          <div class="import-errors">
+            <table>
+              <thead>
+                <tr>
+                  <th>{{ t('admin.catalog.import.errorField') }}</th>
+                  <th>{{ t('admin.catalog.import.errorReason') }}</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr v-for="(err, index) in importErrors" :key="index">
+                  <td class="import-errors__field">{{ err.field }}</td>
+                  <td>{{ err.reason }}</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </template>
+
+        <template v-else-if="importPreview">
+          <div class="import-summary">
+            <details class="import-summary__item import-summary__item--created" :open="importPreview.created.length > 0 && importPreview.created.length <= 10">
+              <summary><strong>+{{ importPreview.created.length }}</strong> {{ t('admin.catalog.import.created') }}</summary>
+              <ul><li v-for="sku in importPreview.created" :key="sku">{{ sku }}</li></ul>
+            </details>
+            <details class="import-summary__item import-summary__item--updated" :open="importPreview.updated.length > 0 && importPreview.updated.length <= 10">
+              <summary><strong>~{{ importPreview.updated.length }}</strong> {{ t('admin.catalog.import.updated') }}</summary>
+              <ul><li v-for="sku in importPreview.updated" :key="sku">{{ sku }}</li></ul>
+            </details>
+            <details class="import-summary__item import-summary__item--removed" :open="importPreview.removed.length > 0 && importPreview.removed.length <= 10">
+              <summary><strong>−{{ importPreview.removed.length }}</strong> {{ t('admin.catalog.import.removed') }}</summary>
+              <ul><li v-for="sku in importPreview.removed" :key="sku">{{ sku }}</li></ul>
+            </details>
+            <p class="import-summary__item"><strong>{{ importPreview.unchanged }}</strong> {{ t('admin.catalog.import.unchanged') }}</p>
+          </div>
+          <p class="meta">{{ t('admin.catalog.import.totalAfter', { total: importPreview.total }) }}</p>
+          <p v-if="importHasChanges" class="import-warning" role="alert">{{ t('admin.catalog.import.warning') }}</p>
+          <p v-else class="placeholder">{{ t('admin.catalog.import.noChanges') }}</p>
+        </template>
+
+        <div class="wizard-actions">
+          <button class="btn btn--light" :disabled="importing" @click="closeImportModal">{{ t('admin.catalog.import.cancel') }}</button>
+          <button
+            v-if="importPreview && importErrors.length === 0"
+            class="btn btn--danger"
+            :disabled="importing || !importHasChanges"
+            @click="confirmImport"
+          >
+            {{ importing ? t('admin.catalog.import.importing') : t('admin.catalog.import.confirm') }}
+          </button>
+        </div>
+      </section>
+    </div>
 
     <div v-if="isCreateModalOpen" class="modal-overlay" @click.self="closeCreateModal">
       <section class="modal-card">
@@ -338,13 +486,6 @@ async function deleteComponent(item: CatalogItem): Promise<void> {
           <label class="field field--full">
             <span class="field__label">{{ t('admin.catalog.fields.imageUrl') }}</span>
             <input v-model="createForm.imageUrl" class="field__input" type="text" :placeholder="t('admin.catalog.placeholders.imageUrl')" />
-          </label>
-          <label class="field field--full">
-            <span class="field__label">{{ t('admin.catalog.fields.compatibleCategory') }}</span>
-            <select v-model="createForm.compatibleCategory" class="field__input">
-              <option value="">{{ t('admin.catalog.none') }}</option>
-              <option v-for="category in categories" :key="`compatible-${category}`" :value="category">{{ categoryLabel(category) }}</option>
-            </select>
           </label>
         </div>
 
@@ -685,6 +826,91 @@ async function deleteComponent(item: CatalogItem): Promise<void> {
   background: var(--color-error-subtle);
   color: var(--color-error);
   border: 1px solid #f0cccc;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+.modal-card--narrow {
+  width: min(640px, 100%);
+}
+
+.import-file {
+  margin-top: var(--space-2);
+  font-size: var(--font-size-sm);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.import-summary {
+  margin-top: var(--space-4);
+  display: grid;
+  gap: var(--space-2);
+}
+
+.import-summary__item {
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  padding: var(--space-2) var(--space-3);
+}
+
+.import-summary__item summary {
+  cursor: pointer;
+}
+
+.import-summary__item ul {
+  margin-top: var(--space-2);
+  padding-left: var(--space-5);
+  max-height: 160px;
+  overflow: auto;
+  font-size: var(--font-size-sm);
+  font-family: ui-monospace, monospace;
+}
+
+.import-summary__item--created strong { color: var(--color-success); }
+.import-summary__item--updated strong { color: var(--color-warning); }
+.import-summary__item--removed strong { color: var(--color-error); }
+
+.import-warning {
+  margin-top: var(--space-4);
+  color: var(--color-error);
+  background: var(--color-error-subtle);
+  border-radius: var(--radius-md);
+  padding: var(--space-3);
+  font-weight: 600;
+}
+
+.import-errors {
+  margin-top: var(--space-3);
+  max-height: 320px;
+  overflow: auto;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+}
+
+.import-errors table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--font-size-sm);
+}
+
+.import-errors th,
+.import-errors td {
+  text-align: left;
+  padding: var(--space-2) var(--space-3);
+  border-bottom: 1px solid var(--color-border);
+  vertical-align: top;
+}
+
+.import-errors__field {
+  white-space: nowrap;
+  font-family: ui-monospace, monospace;
 }
 
 @media (max-width: 1100px) {

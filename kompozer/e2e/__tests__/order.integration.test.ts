@@ -6,7 +6,10 @@ export {};
 
 const BASE = 'http://localhost:3000';
 const RUN = Date.now();
-const SKU = `INT-ORDER-${RUN}`;
+// Lo SKU è generato dal backend da category/Type/dimensions (un componente per
+// specifica): una larghezza unica per run evita il 409 sulle run successive.
+const WIDTH_MM = 10_000 + (RUN % 10_000_000);
+const SKU = `TONDO-SKU-RIPIANO-${WIDTH_MM}x302`;
 
 let adminToken = '';
 let userToken = '';
@@ -94,7 +97,6 @@ beforeAll(async () => {
       Authorization: `Bearer ${adminToken}`,
     },
     body: JSON.stringify({
-      sku: SKU,
       name: `Ripiano Ordine ${RUN}`,
       description: 'Creato dal test e2e ordine',
       category: 'TONDO',
@@ -102,8 +104,7 @@ beforeAll(async () => {
       price: 2990,
       isAvailable: true,
       imageUrl: '',
-      dimensions: { widthMm: 700, heightMm: 20, depthMm: 300 },
-      compatibleWith: [],
+      dimensions: { widthMm: WIDTH_MM, heightMm: 20, depthMm: 302 },
     }),
   });
   if (!createComponent.ok) {

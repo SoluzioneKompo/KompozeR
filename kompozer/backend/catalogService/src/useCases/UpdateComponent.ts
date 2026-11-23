@@ -19,26 +19,8 @@ import { IdGenerator }                                     from '../domain/ports
 import { ComponentNotFoundError, VersionConflictError }    from '../domain/entities/errors';
 import { PriceChangedEvent, AvailabilityChangedEvent }    from '../domain/entities/CatalogEvent';
 import { UpdateComponentInput, ComponentDto }              from './types';
+import { toDto }                                           from './toDto';
 import { Component }                                       from '../domain/entities/Component';
-
-function toDto(c: Component): ComponentDto {
-  return {
-    id:             c.id,
-    sku:            c.sku,
-    name:           c.name,
-    description:    c.description,
-    category:       c.category,
-    Type:           c.Type,
-    price:          c.price,
-    isAvailable:    c.isAvailable,
-    imageUrl:       c.imageUrl,
-    dimensions:     c.dimensions,
-    compatibleWith: c.compatibleWith,
-    version:        c.version,
-    createdAt:      c.createdAt.toISOString(),
-    updatedAt:      c.updatedAt.toISOString(),
-  };
-}
 
 export class UpdateComponent {
   constructor(
@@ -65,15 +47,14 @@ export class UpdateComponent {
 
     const updated: Component = {
       ...existing,
-      name:           input.name           ?? existing.name,
-      description:    input.description    ?? existing.description,
-      price:          newPrice,
-      isAvailable:    newIsAvailable,
-      imageUrl:       input.imageUrl       ?? existing.imageUrl,
-      dimensions:     input.dimensions     ?? existing.dimensions,
-      compatibleWith: input.compatibleWith ?? existing.compatibleWith,
-      version:        existing.version + 1,  // [DS] increment version
-      updatedAt:      now,
+      name:        input.name        ?? existing.name,
+      description: input.description ?? existing.description,
+      price:       newPrice,
+      isAvailable: newIsAvailable,
+      imageUrl:    input.imageUrl    ?? existing.imageUrl,
+      dimensions:  input.dimensions  ?? existing.dimensions,
+      version:     existing.version + 1,  // [DS] increment version
+      updatedAt:   now,
     };
 
     await this.componentRepo.update(updated);

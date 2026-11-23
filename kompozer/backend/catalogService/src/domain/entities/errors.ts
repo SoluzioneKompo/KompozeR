@@ -49,3 +49,27 @@ export class VersionConflictError extends CatalogError {
     );
   }
 }
+
+// 400 - uploaded catalog file missing, of an unsupported type, or unreadable
+export class InvalidFileError extends CatalogError {
+  constructor(message: string) {
+    super('INVALID_FILE', message);
+  }
+}
+
+// 413 - uploaded catalog file exceeds the size limit
+export class FileTooLargeError extends CatalogError {
+  constructor(maxBytes: number) {
+    super('FILE_TOO_LARGE', `File exceeds the ${Math.round(maxBytes / 1024 / 1024)} MB limit`);
+  }
+}
+
+// 409 - a component with the same category/Type/dimensions (hence same SKU) already exists
+export class DuplicateComponentError extends CatalogError {
+  constructor(sku: string) {
+    super(
+      'DUPLICATE_COMPONENT',
+      `A component with the same category, Type and dimensions already exists (SKU "${sku}")`,
+    );
+  }
+}

@@ -12,6 +12,9 @@ const CODE_TO_STATUS: Record<string, number> = {
   VERSION_CONFLICT:     409,
   VALIDATION_ERROR:     422,
   INSUFFICIENT_STOCK:   409,
+  DUPLICATE_COMPONENT:  409,
+  INVALID_FILE:         400,
+  FILE_TOO_LARGE:       413,
 };
 
 interface ApiError {

@@ -1,6 +1,6 @@
 /** Catalog API client for browsing, filtering, and admin catalog management. */
 import { http } from './httpClient';
-import type { CatalogItem, CatalogListDto } from '@/types/catalog';
+import type { CatalogItem, CatalogListDto, CatalogImportSummary, CatalogFileFormat } from '@/types/catalog';
 
 export interface CatalogListParams {
   search?: string;
@@ -23,7 +23,6 @@ export interface CreateCatalogComponentInput {
     heightMm: number;
     depthMm: number;
   };
-  compatibleWith: string[];
 }
 
 export interface UpdateCatalogComponentInput {
@@ -58,5 +57,17 @@ export const catalogService = {
 
   remove(id: string): Promise<void> {
     return http.delete<void>(`/catalog/${id}`);
+  },
+
+  /** Uploads a .csv/.xlsx catalog file. dryRun=true only previews; false replaces the whole catalog. */
+  importFile(file: File, dryRun: boolean): Promise<CatalogImportSummary> {
+    const formData = new FormData();
+    formData.append('file', file);
+    return http.upload<CatalogImportSummary>(`/catalog/import?dryRun=${dryRun}`, formData);
+  },
+
+  /** Downloads the whole catalog as a single file in the same format accepted by importFile. */
+  exportFile(format: CatalogFileFormat): Promise<{ blob: Blob; filename: string | null }> {
+    return http.download(`/catalog/export?format=${format}`);
   },
 };

@@ -7,26 +7,7 @@
 import { ComponentRepository }     from '../domain/ports/ComponentRepository';
 import { ComponentNotFoundError }  from '../domain/entities/errors';
 import { GetComponentInput, ComponentDto } from './types';
-import { Component }               from '../domain/entities/Component';
-
-function toDto(c: Component): ComponentDto {
-  return {
-    id:             c.id,
-    sku:            c.sku,
-    name:           c.name,
-    description:    c.description,
-    category:       c.category,
-    Type:           c.Type,
-    price:          c.price,
-    isAvailable:    c.isAvailable,
-    imageUrl:       c.imageUrl,
-    dimensions:     c.dimensions,
-    compatibleWith: c.compatibleWith,
-    version:        c.version,
-    createdAt:      c.createdAt.toISOString(),
-    updatedAt:      c.updatedAt.toISOString(),
-  };
-}
+import { toDto }                 from './toDto';
 
 export class GetComponent {
   constructor(private readonly componentRepo: ComponentRepository) {}
