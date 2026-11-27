@@ -36,6 +36,10 @@ const SEED_FILE_NAMES = [
 ];
 const CONNECT_RETRIES = Number(process.env['SEED_CONNECT_RETRIES'] ?? 20);
 const CONNECT_RETRY_DELAY_MS = Number(process.env['SEED_CONNECT_RETRY_DELAY_MS'] ?? 2000);
+// The seed runs on every container start: by default it only bootstraps an
+// empty catalog, so changes made via the API or a file import survive restarts.
+// SEED_FORCE=true restores the old behaviour (upsert every seed SKU).
+const SEED_FORCE = process.env['SEED_FORCE'] === 'true';
 
 function assertNumber(value: unknown, field: string, sku: string): number {
   if (typeof value !== 'number' || Number.isNaN(value) || !Number.isFinite(value)) {
@@ -112,6 +116,15 @@ function readSeedFile(): SeedComponent[] {
 async function seed(): Promise<void> {
   console.log(`[seed] Connessione a MongoDB: ${MONGO_URI}`);
   await connectWithRetry();
+
+  if (!SEED_FORCE) {
+    const existingCount = await ComponentModel.countDocuments();
+    if (existingCount > 0) {
+      await mongoose.disconnect();
+      console.log(`[seed] catalogo già popolato (${existingCount} componenti), seed saltato. Usa SEED_FORCE=true per forzarlo.`);
+      return;
+    }
+  }
 
   const items = readSeedFile().map((it) => validateComponent(it));
   const seen = new Set<string>();
