@@ -21,6 +21,8 @@ if (!JWT_SECRET) {
 const app = buildApp({
   jwtSecret: JWT_SECRET,
   redisUrl: process.env.REDIS_URL,
+  authRateLimit: Number(process.env.AUTH_RATE_LIMIT) || undefined,
+  generalRateLimit: Number(process.env.GENERAL_RATE_LIMIT) || undefined,
   services: {
     auth:         process.env.AUTH_SERVICE_URL         || 'http://auth-service:3001',
     catalog:      process.env.CATALOG_SERVICE_URL      || 'http://catalog-service:3002',

@@ -5,7 +5,7 @@
  *   Connessione catalog DB: mongodb://root:changeme@localhost:27018/?authSource=admin
  *   Collection:             catalogdb.components
  *
- * Prerequisito: globalSetup ha eseguito il seed (devuser con ruolo ADMIN).
+ * Prerequisito: globalSetup ha eseguito il seed (utente ADMIN di DEVUSER.json).
  *
  * Lo SKU e generato dal backend da category/Type/dimensions (non e piu
  * accettato dal client) — vedi domain/services/generateSku. Un componente per
@@ -14,7 +14,7 @@
  * quindi ogni run usa una larghezza unica (WIDTH_MM) per non collidere.
  */
 
-export {};
+import { ADMIN_CREDENTIALS } from '../helpers/adminCredentials';
 
 const BASE = 'http://localhost:3000';
 const RUN = Date.now();
@@ -30,11 +30,11 @@ let kubeSku = '';
 // ── Setup: login come ADMIN e come utente BASE ────────────────────────────────
 
 beforeAll(async () => {
-  // Login admin (devuser — creato/aggiornato dal globalSetup tramite seed)
+  // Login admin (utente di DEVUSER.json — creato/aggiornato dal globalSetup tramite seed)
   const adminLoginRes = await fetch(`${BASE}/auth/login`, {
     method:  'POST',
     headers: { 'Content-Type': 'application/json' },
-    body:    JSON.stringify({ username: 'devuser', password: 'devpassword' }),
+    body:    JSON.stringify(ADMIN_CREDENTIALS),
   });
   if (!adminLoginRes.ok) {
     throw new Error(

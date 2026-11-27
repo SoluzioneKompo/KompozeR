@@ -24,7 +24,7 @@
  *   Collections: notificationdb.notifications, notificationdb.notificationSubscriptions
  */
 
-export {};
+import { ADMIN_CREDENTIALS } from '../helpers/adminCredentials';
 
 const BASE = 'http://localhost:3000';
 const RUN = Date.now();
@@ -64,7 +64,7 @@ beforeAll(async () => {
   const adminRes = await fetch(`${BASE}/auth/login`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ username: 'devuser', password: 'devpassword' }),
+    body: JSON.stringify(ADMIN_CREDENTIALS),
   });
   if (!adminRes.ok) {
     throw new Error(`[notif INT] Admin login fallito (${adminRes.status})`);
@@ -215,7 +215,8 @@ describe('[INT] Cart — checkout bloccato da prezzo stale', () => {
     }
 
     expect(res.status).toBe(200);
-    expect(body['status']).toBe('SUBMITTED');
+    // L'ordine viene inoltrato (SUBMITTED) solo dopo la conferma del pagamento.
+    expect(body['status']).toBe('AWAITING_PAYMENT');
   });
 });
 

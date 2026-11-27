@@ -6,7 +6,7 @@
  *   Collection:          cartdb.carts
  */
 
-export {};
+import { ADMIN_CREDENTIALS } from '../helpers/adminCredentials';
 
 const BASE = 'http://localhost:3000';
 const RUN = Date.now();
@@ -22,7 +22,7 @@ beforeAll(async () => {
   const adminRes = await fetch(`${BASE}/auth/login`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ username: 'devuser', password: 'devpassword' }),
+    body: JSON.stringify(ADMIN_CREDENTIALS),
   });
 
   if (!adminRes.ok) {

@@ -25,6 +25,10 @@ export interface GatewayConfig {
   services: ServiceUrls;
   /** Redis connection string. When set, rate limits are shared across gateway replicas. */
   redisUrl?: string;
+  /** Max auth requests (register/login/guest) per IP per window. Defaults to 10. */
+  authRateLimit?: number;
+  /** Max requests per IP per window for every other route. Defaults to 300. */
+  generalRateLimit?: number;
 }
 
 /**
@@ -39,7 +43,10 @@ export interface GatewayConfig {
  */
 export function buildApp(config: GatewayConfig) {
   const app = express();
-  const { generalLimiter, authLimiter } = buildRateLimiters(config.redisUrl);
+  const { generalLimiter, authLimiter } = buildRateLimiters(config.redisUrl, {
+    auth:    config.authRateLimit,
+    general: config.generalRateLimit,
+  });
 
   const notificationsWsProxy = createProxyMiddleware({
     target: config.services.notification,

@@ -16,7 +16,7 @@
  *   Cart DB:    mongodb://root:changeme@localhost:27019/?authSource=admin  →  cartdb.carts
  */
 
-export {};
+import { ADMIN_CREDENTIALS } from '../helpers/adminCredentials';
 
 const BASE = 'http://localhost:3000';
 const RUN  = Date.now(); // univoco per ogni run
@@ -62,7 +62,7 @@ beforeAll(async () => {
   const adminRes = await fetch(`${BASE}/auth/login`, {
     method:  'POST',
     headers: { 'Content-Type': 'application/json' },
-    body:    JSON.stringify({ username: 'devuser', password: 'devpassword' }),
+    body:    JSON.stringify(ADMIN_CREDENTIALS),
   });
   if (!adminRes.ok) {
     throw new Error(`[cad INT] Admin login failed (${adminRes.status})`);
@@ -299,6 +299,14 @@ describe('[INT] CAD — categoria QUADRO con ripiani intelligenti (adiacenza)', 
   const quadroTermSku   = 'QUADRO-SKU-TERMINALE-40';
 
   beforeAll(async () => {
+    // Il carrello accetta una sola configurazione CAD: svuota quello riempito
+    // dal flusso TONDO precedente (stesso utente), altrimenti finalize → 409.
+    const cleared = await fetch(`${BASE}/cart`, {
+      method: 'DELETE',
+      headers: { Authorization: `Bearer ${userToken}` },
+    });
+    if (!cleared.ok) throw new Error(`[cad INT] svuotamento carrello fallito (${cleared.status})`);
+
     await createComponent(adminToken, {
       name: 'Ripiano QUADRO 800mm',
       description: 'e2e', category: 'QUADRO', Type: 'RIPIANO',
