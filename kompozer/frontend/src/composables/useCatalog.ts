@@ -16,6 +16,7 @@ export function useCatalog() {
   const search = ref('');
   const cart = useCartStore();
   const availableOnly = ref(false);
+  const category = ref('');
 
   const notifications = useNotificationStore();
 
@@ -27,6 +28,7 @@ export function useCatalog() {
       const response = await catalogService.list({
         search: search.value || undefined,
         available: availableOnly.value ? true : undefined,
+        category: category.value || undefined,
         limit: 100,
         page: 1,
       });
@@ -36,6 +38,11 @@ export function useCatalog() {
     } finally {
       loading.value = false;
     }
+  }
+
+  /** Swaps a single item in place after an edit, keeping the rest of the list untouched. */
+  function replaceItem(updated: CatalogItem): void {
+    items.value = items.value.map((current) => (current.id === updated.id ? updated : current));
   }
 
   /** Adds one unit of a catalog item to cart and updates the header badge count. */
@@ -60,7 +67,9 @@ export function useCatalog() {
     error,
     search,
     availableOnly,
+    category,
     load,
+    replaceItem,
     addToCart,
   };
 }

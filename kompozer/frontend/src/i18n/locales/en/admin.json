@@ -1,9 +1,5 @@
 {
   "catalog": {
-    "title": "Catalog Admin",
-    "subtitle": "Manage the catalog, kept separate from the customer-facing view.",
-    "addComponentAria": "Add component",
-    "refresh": "Refresh",
     "export": {
       "format": "Format",
       "button": "Export catalog",
@@ -34,23 +30,14 @@
       "error": "Error importing catalog"
     },
     "modal": {
-      "addComponent": "Add component",
       "close": "Close",
-      "requiredNote": "required fields",
-      "cancel": "Cancel",
-      "creating": "Creating..."
+      "cancel": "Cancel"
     },
     "fields": {
-      "sku": "SKU (auto-generated)",
       "name": "Name",
-      "category": "Category",
-      "type": "Type",
       "price": "Price (EUR)",
       "available": "Available",
       "description": "Description",
-      "width": "Width",
-      "height": "Height",
-      "depth": "Depth",
       "imageUrl": "Image URL"
     },
     "placeholders": {
@@ -59,38 +46,20 @@
       "description": "Component description",
       "imageUrl": "https://..."
     },
-    "filters": {
-      "search": "Search",
-      "category": "Category",
-      "all": "All",
-      "availableOnly": "Available only",
-      "filter": "Filter"
-    },
-    "loading": "Loading catalog...",
-    "empty": "No components found.",
     "errors": {
-      "loadFailed": "Failed to load catalog",
       "invalidPrice": "Invalid price",
-      "invalidField": "Invalid {field}",
-      "createFailed": "Failed to create component",
       "updateFailed": "Failed to update component",
-      "deleteFailed": "Failed to delete component"
+      "nameRequired": "Name is required"
     },
     "toasts": {
-      "created": "Component created: {sku}",
-      "updated": "Component {sku} updated",
-      "deleted": "Component {sku} deleted"
+      "updated": "Component {sku} updated"
     },
-    "deleteConfirm": "Delete component {sku}?",
-    "row": {
-      "version": "Version: {version}",
-      "size": "Size",
-      "sizeAria": "Size {label}",
-      "current": "Current: {price}",
-      "saving": "Saving...",
-      "savePrice": "Save price/availability",
-      "deleting": "Deleting...",
-      "deleteComponent": "Delete component"
+    "edit": {
+      "title": "Edit component",
+      "version": "Version {version}",
+      "hint": "Category, type and dimensions define the SKU and cannot be changed.",
+      "save": "Save",
+      "saving": "Saving..."
     }
   },
   "orders": {

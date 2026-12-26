@@ -27,8 +27,11 @@ export interface CreateCatalogComponentInput {
 
 export interface UpdateCatalogComponentInput {
   expectedVersion: number;
+  name?: string;
+  description?: string;
   price?: number;
   isAvailable?: boolean;
+  imageUrl?: string;
 }
 
 export const catalogService = {

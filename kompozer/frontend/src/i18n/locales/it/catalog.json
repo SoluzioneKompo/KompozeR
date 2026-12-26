@@ -30,7 +30,9 @@
     "availableOnlyAriaLabel": "Mostra solo componenti disponibili",
     "availableOnly": "Solo disponibili",
     "applyAriaLabel": "Applica filtri catalogo",
-    "search": "Cerca"
+    "search": "Cerca",
+    "categoryLabel": "Categoria",
+    "allCategories": "Tutte"
   },
   "state": {
     "loading": "Caricamento catalogo...",
@@ -43,7 +45,9 @@
   "card": {
     "sizeLabel": "Misura",
     "sizeAriaLabel": "Misura {name}",
-    "addToCart": "Aggiungi"
+    "addToCart": "Aggiungi",
+    "edit": "Modifica",
+    "editAriaLabel": "Modifica {name} ({size})"
   },
   "errors": {
     "loadFailed": "Errore caricamento catalogo",
