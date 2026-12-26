@@ -41,7 +41,6 @@ const navLinks = computed(() => {
   if (auth.isAdmin) {
     return [
       { name: 'catalog', label: t('layout.nav.catalog') },
-      { name: 'admin-catalog', label: t('layout.nav.adminCatalog') },
       { name: 'configurations', label: t('layout.nav.configurations') },
       { name: 'cad', label: t('layout.nav.cad') },
       { name: 'admin-orders', label: t('layout.nav.adminOrders') },

@@ -30,7 +30,9 @@
     "availableOnlyAriaLabel": "Show only available components",
     "availableOnly": "Available only",
     "applyAriaLabel": "Apply catalog filters",
-    "search": "Search"
+    "search": "Search",
+    "categoryLabel": "Category",
+    "allCategories": "All"
   },
   "state": {
     "loading": "Loading catalog...",
@@ -43,7 +45,9 @@
   "card": {
     "sizeLabel": "Size",
     "sizeAriaLabel": "Size {name}",
-    "addToCart": "Add"
+    "addToCart": "Add",
+    "edit": "Edit",
+    "editAriaLabel": "Edit {name} ({size})"
   },
   "errors": {
     "loadFailed": "Failed to load catalog",

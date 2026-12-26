@@ -397,6 +397,10 @@ services:
       NOTIFICATION_SERVICE_URL: "http://notification-service:3005"
       REPORTING_SERVICE_URL: "http://reporting-service:3007"
       REDIS_URL: "redis://redis:6379"
+      # Dev only: gli e2e registrano/loggano molti utenti e fanno polling da un solo IP;
+      # i default (auth 10/15min, generale 300/5min) li bloccano con 429.
+      AUTH_RATE_LIMIT: "1000"
+      GENERAL_RATE_LIMIT: "10000"
     depends_on:
       auth-service:
         condition: service_started

@@ -24,6 +24,9 @@ import { GetComponent }                 from './useCases/GetComponent';
 import { CreateComponent }              from './useCases/CreateComponent';
 import { UpdateComponent }              from './useCases/UpdateComponent';
 import { DeleteComponent }              from './useCases/DeleteComponent';
+import { ReplaceCatalog }               from './useCases/ReplaceCatalog';
+import { ExportCatalog }                from './useCases/ExportCatalog';
+import { ExcelJsCatalogCodec }          from './adapters/fileFormat/ExcelJsCatalogCodec';
 import { CatalogEventPublisher }        from './domain/ports/CatalogEventPublisher';
 
 export interface AppConfig {
@@ -35,6 +38,7 @@ export function buildApp(config: AppConfig = {}) {
   const clock         = new SystemClock();
   const idGenerator   = new UuidIdGenerator();
   const eventIdGen    = new UuidIdGenerator();
+  const fileCodec     = new ExcelJsCatalogCodec();
 
   let publisher: CatalogEventPublisher;
   if (config.redisUrl) {
@@ -51,6 +55,8 @@ export function buildApp(config: AppConfig = {}) {
   const createComponent = new CreateComponent(componentRepo, clock, idGenerator);
   const updateComponent = new UpdateComponent(componentRepo, publisher, clock, eventIdGen);
   const deleteComponent = new DeleteComponent(componentRepo);
+  const replaceCatalog  = new ReplaceCatalog(componentRepo, publisher, fileCodec, clock, idGenerator, eventIdGen);
+  const exportCatalog   = new ExportCatalog(componentRepo, fileCodec, clock);
 
   const app = express();
   app.use(cors());
@@ -89,6 +95,8 @@ export function buildApp(config: AppConfig = {}) {
       createComponent,
       updateComponent,
       deleteComponent,
+      replaceCatalog,
+      exportCatalog,
     }),
   );
 

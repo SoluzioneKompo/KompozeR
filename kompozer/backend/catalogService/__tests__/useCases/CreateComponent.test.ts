@@ -2,7 +2,7 @@ import { CreateComponent }      from '../../src/useCases/CreateComponent';
 import { FakeComponentRepository, FakeClock, FakeIdGenerator } from '../helpers/fakes';
 import { ComponentCategory }   from '../../src/domain/entities/ComponentCategory';
 import { ComponentType }       from '../../src/domain/entities/ComponentType';
-import { ValidationError } from '../../src/domain/entities/errors';
+import { ValidationError, DuplicateComponentError } from '../../src/domain/entities/errors';
 import { CreateComponentInput } from '../../src/useCases/types';
 
 const BASE_INPUT: CreateComponentInput = {
@@ -14,7 +14,6 @@ const BASE_INPUT: CreateComponentInput = {
   isAvailable:     true,
   imageUrl:        'https://cdn.kompo.it/shelf.jpg',
   dimensions:      { widthMm: 800, heightMm: 20, depthMm: 300 },
-  compatibleWith:  ['KMP-COL-001'],
   requestingUserId: 'admin-001',
 };
 
@@ -44,7 +43,7 @@ describe('CreateComponent', () => {
     expect(dto.id).toBe('comp-001');
   });
 
-  it('aggiunge un suffisso numerico se lo SKU generato esiste già', async () => {
+  it('lancia DuplicateComponentError se esiste già un componente con le stesse specifiche', async () => {
     const { repo, uc } = makeUseCase();
     await repo.save({
       ...BASE_INPUT,
@@ -55,25 +54,9 @@ describe('CreateComponent', () => {
       updatedAt: new Date(),
     });
 
-    const dto = await uc.execute(BASE_INPUT);
-    expect(dto.sku).toBe('TONDO-SKU-RIPIANO-800x300-2');
-  });
-
-  it('incrementa il suffisso finché non trova uno SKU libero', async () => {
-    const { repo, uc } = makeUseCase();
-    for (const sku of ['TONDO-SKU-RIPIANO-800x300', 'TONDO-SKU-RIPIANO-800x300-2']) {
-      await repo.save({
-        ...BASE_INPUT,
-        sku,
-        id: `existing-${sku}`,
-        version: 1,
-        createdAt: new Date(),
-        updatedAt: new Date(),
-      });
-    }
-
-    const dto = await uc.execute(BASE_INPUT);
-    expect(dto.sku).toBe('TONDO-SKU-RIPIANO-800x300-3');
+    await expect(uc.execute({ ...BASE_INPUT, name: 'Altro nome', price: 999 }))
+      .rejects.toBeInstanceOf(DuplicateComponentError);
+    expect(repo.size()).toBe(1);
   });
 
   it('lancia ValidationError se name è vuoto', async () => {
@@ -104,10 +87,9 @@ describe('CreateComponent', () => {
     expect(dto.updatedAt).toBe(fixedDate.toISOString());
   });
 
-  it('compatibleWith default a [] se non fornito', async () => {
+  it('il DTO non espone piu compatibleWith (compatibilita implicita nella categoria)', async () => {
     const { uc } = makeUseCase();
-    const { compatibleWith: _, ...withoutCompat } = BASE_INPUT;
-    const dto = await uc.execute({ ...withoutCompat, compatibleWith: [] });
-    expect(dto.compatibleWith).toEqual([]);
+    const dto = await uc.execute(BASE_INPUT);
+    expect(dto).not.toHaveProperty('compatibleWith');
   });
 });

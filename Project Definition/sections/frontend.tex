@@ -18,7 +18,7 @@ Il router divide l'app in viste principali e aree admin. Le rotte effettive incl
 \item \texttt{/chatbot} per l'assistente;
 \item \texttt{/configurations} per l'elenco configurazioni;
 \item \texttt{/notifications} per le notifiche;
-\item \texttt{/admin/orders}, \texttt{/admin/reports}, \texttt{/admin/catalog} per le aree amministrative.
+\item \texttt{/admin/orders}, \texttt{/admin/reports} per le aree amministrative; la gestione del catalogo è integrata in \texttt{/catalog} (modifica tramite matita sulle card, import/export, visibili solo agli admin).
 \end{itemize}
 
 Le guardie di navigazione leggono lo stato autenticazione da Pinia, distinguono guest, utente base e admin, e indirizzano ogni profilo verso un insieme diverso di sezioni consentite.

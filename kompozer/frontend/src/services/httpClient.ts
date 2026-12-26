@@ -7,9 +7,10 @@ function getToken(): string | null {
   return localStorage.getItem('kompozer_token');
 }
 
-function buildHeaders(extra?: Record<string, string>): HeadersInit {
+/** JSON content type by default; pass json=false for FormData (the browser sets the multipart boundary). */
+function buildHeaders(extra?: Record<string, string>, json = true): HeadersInit {
   const headers: Record<string, string> = {
-    'Content-Type': 'application/json',
+    ...(json ? { 'Content-Type': 'application/json' } : {}),
     ...extra,
   };
 
@@ -29,6 +30,10 @@ async function handleResponse<T>(res: Response): Promise<T> {
     return res.json() as Promise<T>;
   }
 
+  throw await toApiError(res);
+}
+
+async function toApiError(res: Response): Promise<ApiError> {
   let errorBody: ApiErrorResponse | null = null;
   try {
     errorBody = (await res.json()) as ApiErrorResponse;
@@ -36,7 +41,7 @@ async function handleResponse<T>(res: Response): Promise<T> {
     // non-JSON error body
   }
 
-  throw new ApiError(
+  return new ApiError(
     errorBody?.error?.code ?? 'UNKNOWN_ERROR',
     errorBody?.error?.message ?? `HTTP ${res.status}`,
     res.status,
@@ -44,10 +49,14 @@ async function handleResponse<T>(res: Response): Promise<T> {
   );
 }
 
-async function request<T>(path: string, init: RequestInit): Promise<T> {
+async function request<T>(
+  path: string,
+  init: RequestInit,
+  handle: (res: Response) => Promise<T> = handleResponse,
+): Promise<T> {
   try {
     const res = await fetch(`${BASE_URL}${path}`, init);
-    return handleResponse<T>(res);
+    return handle(res);
   } catch (error) {
     if (error instanceof ApiError) {
       throw error;
@@ -97,6 +106,25 @@ export const http = {
     return request<T>(path, {
       method: 'DELETE',
       headers: buildHeaders(),
+    });
+  },
+
+  /** Multipart upload; the response is JSON like any other call. */
+  async upload<T>(path: string, formData: FormData): Promise<T> {
+    return request<T>(path, {
+      method: 'POST',
+      headers: buildHeaders(undefined, false),
+      body: formData,
+    });
+  },
+
+  /** Binary download; the filename comes from Content-Disposition when present. */
+  async download(path: string): Promise<{ blob: Blob; filename: string | null }> {
+    return request(path, { method: 'GET', headers: buildHeaders(undefined, false) }, async (res) => {
+      if (!res.ok) throw await toApiError(res);
+      const disposition = res.headers.get('Content-Disposition') ?? '';
+      const filename = /filename="?([^";]+)"?/.exec(disposition)?.[1] ?? null;
+      return { blob: await res.blob(), filename };
     });
   },
 };

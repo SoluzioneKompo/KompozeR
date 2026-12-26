@@ -1,7 +1,6 @@
 {
   "nav": {
     "catalog": "Catalogo",
-    "adminCatalog": "Catalogo Admin",
     "configurations": "Configurazioni",
     "cad": "Configuratore",
     "adminOrders": "Ordini",

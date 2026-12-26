@@ -13,10 +13,7 @@
         "widthMm": 0,
         "heightMm": 40,
         "depthMm": 200
-      },
-      "compatibleWith": [
-        "KUBE"
-      ]
+      }
     },
     {
       "sku": "KUBE-SKU-PIEDINO-50",
@@ -31,10 +28,7 @@
         "widthMm": 0,
         "heightMm": 50,
         "depthMm": 200
-      },
-      "compatibleWith": [
-        "KUBE"
-      ]
+      }
     }
   ]
 }

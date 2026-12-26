@@ -1,13 +1,24 @@
 <script setup lang="ts">
-/** Catalog browsing view: components grouped by category and type, with per-type size selection. */
-import { onMounted, reactive, computed } from 'vue';
+/**
+ * Catalog browsing view: components grouped by category and type, with per-type size selection.
+ * Admins additionally get a pencil on each card (edits the selected size), a category filter
+ * and bulk import/export.
+ */
+import { onMounted, reactive, computed, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useCatalog } from '@/composables/useCatalog';
+import { useAuthStore } from '@/store/authStore';
 import type { CatalogItem } from '@/types/catalog';
-import { groupCatalog, dimensionLabel, type TypeGroup, type CategoryGroup } from '@/utils/catalogGrouping';
+import type { Category } from '@/types/cad';
+import { groupCatalog, dimensionLabel, categoryLabel, type TypeGroup, type CategoryGroup } from '@/utils/catalogGrouping';
 import { getIntlLocale } from '@/i18n/format';
+import CatalogEditModal from '@/components/catalog/CatalogEditModal.vue';
+import CatalogFileTools from '@/components/catalog/CatalogFileTools.vue';
 
 const { t } = useI18n();
+const auth = useAuthStore();
+
+const categories: Category[] = ['TONDO', 'QUADRO', 'KUBE'];
 
 const {
   items,
@@ -15,9 +26,18 @@ const {
   error,
   search,
   availableOnly,
+  category,
   load,
+  replaceItem,
   addToCart,
 } = useCatalog();
+
+const editingItem = ref<CatalogItem | null>(null);
+
+function onItemSaved(updated: CatalogItem): void {
+  replaceItem(updated);
+  editingItem.value = null;
+}
 
 onMounted(() => {
   void load();
@@ -55,10 +75,13 @@ function onVariantChange(group: TypeGroup, event: Event): void {
         <h1>{{ t('catalog.page.title') }}</h1>
         <p class="subtitle">{{ t('catalog.page.subtitle') }}</p>
       </div>
-      <button class="btn btn--light" :disabled="loading" @click="load">{{ t('catalog.page.refresh') }}</button>
+      <div class="header-actions">
+        <CatalogFileTools v-if="auth.isAdmin" @imported="load" />
+        <button class="btn btn--light" :disabled="loading" @click="load">{{ t('catalog.page.refresh') }}</button>
+      </div>
     </header>
 
-    <section class="filters">
+    <section :class="['filters', { 'filters--admin': auth.isAdmin }]">
       <label class="field">
         <span class="field__label">{{ t('catalog.filters.searchLabel') }}</span>
         <input
@@ -69,6 +92,14 @@ function onVariantChange(group: TypeGroup, event: Event): void {
           :placeholder="t('catalog.filters.searchPlaceholder')"
           @keyup.enter="load"
         />
+      </label>
+
+      <label v-if="auth.isAdmin" class="field">
+        <span class="field__label">{{ t('catalog.filters.categoryLabel') }}</span>
+        <select v-model="category" class="field__input" @change="load">
+          <option value="">{{ t('catalog.filters.allCategories') }}</option>
+          <option v-for="cat in categories" :key="cat" :value="cat">{{ categoryLabel(cat) }}</option>
+        </select>
       </label>
 
       <label class="checkbox">
@@ -93,9 +124,24 @@ function onVariantChange(group: TypeGroup, event: Event): void {
           <article v-for="group in catGroup.types" :key="group.key" class="card">
             <div class="card__meta">
               <h3 class="card__title">{{ group.label }}</h3>
-              <span :class="['availability', selectedVariant(group).isAvailable ? 'ok' : 'no']">
-                {{ selectedVariant(group).isAvailable ? t('catalog.availability.available') : t('catalog.availability.unavailable') }}
-              </span>
+              <div class="card__meta-right">
+                <span :class="['availability', selectedVariant(group).isAvailable ? 'ok' : 'no']">
+                  {{ selectedVariant(group).isAvailable ? t('catalog.availability.available') : t('catalog.availability.unavailable') }}
+                </span>
+                <button
+                  v-if="auth.isAdmin"
+                  type="button"
+                  class="icon-btn"
+                  :title="t('catalog.card.edit')"
+                  :aria-label="t('catalog.card.editAriaLabel', { name: group.label, size: dimensionLabel(selectedVariant(group)) })"
+                  @click="editingItem = selectedVariant(group)"
+                >
+                  <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M12 20h9" />
+                    <path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z" />
+                  </svg>
+                </button>
+              </div>
             </div>
 
             <p class="card__desc">{{ selectedVariant(group).description }}</p>
@@ -128,6 +174,14 @@ function onVariantChange(group: TypeGroup, event: Event): void {
         </div>
       </section>
     </template>
+
+    <CatalogEditModal
+      v-if="editingItem"
+      :key="editingItem.id"
+      :item="editingItem"
+      @close="editingItem = null"
+      @saved="onItemSaved"
+    />
   </div>
 </template>
 
@@ -145,6 +199,14 @@ function onVariantChange(group: TypeGroup, event: Event): void {
   gap: var(--space-4);
 }
 
+.header-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--space-2);
+}
+
 .subtitle {
   color: var(--color-text-muted);
   margin-top: var(--space-1);
@@ -156,6 +218,10 @@ function onVariantChange(group: TypeGroup, event: Event): void {
   grid-template-columns: 2fr auto auto;
   gap: var(--space-3);
   align-items: end;
+}
+
+.filters--admin {
+  grid-template-columns: 2fr 1fr auto auto;
 }
 
 .field { display: flex; flex-direction: column; gap: var(--space-1); }
@@ -223,6 +289,31 @@ function onVariantChange(group: TypeGroup, event: Event): void {
   gap: var(--space-2);
 }
 
+.card__meta-right {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.icon-btn {
+  display: inline-grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface-raised);
+  color: var(--color-text-secondary);
+  cursor: pointer;
+}
+
+.icon-btn:hover,
+.icon-btn:focus-visible {
+  color: var(--color-admin-accent);
+  border-color: var(--color-admin-accent);
+}
+
 .availability {
   font-size: var(--font-size-xs);
 }
@@ -273,7 +364,8 @@ function onVariantChange(group: TypeGroup, event: Event): void {
 }
 
 @media (max-width: 1200px) {
-  .filters {
+  .filters,
+  .filters--admin {
     grid-template-columns: repeat(2, minmax(180px, 1fr));
   }
 }
@@ -287,7 +379,8 @@ function onVariantChange(group: TypeGroup, event: Event): void {
     flex-direction: column;
   }
 
-  .filters {
+  .filters,
+  .filters--admin {
     grid-template-columns: 1fr;
   }
 

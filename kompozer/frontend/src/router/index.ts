@@ -85,10 +85,9 @@ const routes: RouteRecordRaw[] = [
     meta: { requiresAdmin: true },
   },
   {
+    // Legacy URL: catalog management now lives inside the single catalog view.
     path: '/admin/catalog',
-    name: 'admin-catalog',
-    component: () => import('@/views/admin/AdminCatalogView.vue'),
-    meta: { requiresAdmin: true },
+    redirect: { name: 'catalog' },
   },
   {
     path: '/:pathMatch(.*)*',
