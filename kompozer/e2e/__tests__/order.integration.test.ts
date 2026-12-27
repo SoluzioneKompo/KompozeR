@@ -2,11 +2,14 @@
  * [INT] orderService + cartService — checkout genera ordine persistito
  */
 
-export {};
+import { ADMIN_CREDENTIALS } from '../helpers/adminCredentials';
 
 const BASE = 'http://localhost:3000';
 const RUN = Date.now();
-const SKU = `INT-ORDER-${RUN}`;
+// Lo SKU è generato dal backend da category/Type/dimensions (un componente per
+// specifica): una larghezza unica per run evita il 409 sulle run successive.
+const WIDTH_MM = 10_000 + (RUN % 10_000_000);
+const SKU = `TONDO-SKU-RIPIANO-${WIDTH_MM}x302`;
 
 let adminToken = '';
 let userToken = '';
@@ -30,11 +33,41 @@ async function parseJson<T = Record<string, unknown>>(res: Response): Promise<T>
   return res.json() as Promise<T>;
 }
 
+/**
+ * Paga l'ordine (stub gateway: crea pagamento + conferma COMPLETED) e attende
+ * che order-service lo porti a SUBMITTED — la transizione arriva in modo
+ * asincrono tramite l'evento di pagamento su Redis Streams.
+ */
+async function payOrder(token: string, orderId: string, amount: number): Promise<void> {
+  const headers = { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` };
+  const created = await fetch(`${BASE}/payments`, {
+    method: 'POST',
+    headers,
+    body: JSON.stringify({ orderId, method: 'PAYPAL', amount, currency: 'EUR' }),
+  });
+  expect(created.status).toBe(201);
+  const paymentId = (await parseJson(created))['id'] as string;
+
+  const confirmed = await fetch(`${BASE}/payments/${paymentId}/confirm`, {
+    method: 'POST',
+    headers,
+    body: JSON.stringify({ status: 'COMPLETED' }),
+  });
+  expect(confirmed.status).toBe(200);
+
+  for (let attempt = 0; attempt < 20; attempt++) {
+    const res = await fetch(`${BASE}/orders/${orderId}`, { headers });
+    if ((await parseJson(res))['status'] === 'SUBMITTED') return;
+    await new Promise((r) => setTimeout(r, 500));
+  }
+  throw new Error(`[order INT] ordine ${orderId} non passato a SUBMITTED dopo il pagamento`);
+}
+
 beforeAll(async () => {
   const adminRes = await fetch(`${BASE}/auth/login`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ username: 'devuser', password: 'devpassword' }),
+    body: JSON.stringify(ADMIN_CREDENTIALS),
   });
   if (!adminRes.ok) {
     throw new Error(`[order INT] admin login fallito (${adminRes.status})`);
@@ -94,7 +127,6 @@ beforeAll(async () => {
       Authorization: `Bearer ${adminToken}`,
     },
     body: JSON.stringify({
-      sku: SKU,
       name: `Ripiano Ordine ${RUN}`,
       description: 'Creato dal test e2e ordine',
       category: 'TONDO',
@@ -102,8 +134,7 @@ beforeAll(async () => {
       price: 2990,
       isAvailable: true,
       imageUrl: '',
-      dimensions: { widthMm: 700, heightMm: 20, depthMm: 300 },
-      compatibleWith: [],
+      dimensions: { widthMm: WIDTH_MM, heightMm: 20, depthMm: 302 },
     }),
   });
   if (!createComponent.ok) {
@@ -112,7 +143,7 @@ beforeAll(async () => {
 }, 30000);
 
 describe('[INT] Order — checkout from cart', () => {
-  it('POST /cart/checkout genera ordine e GET /orders lo restituisce', async () => {
+  it('POST /cart/checkout genera ordine AWAITING_PAYMENT, il pagamento lo porta a SUBMITTED', async () => {
     const addToCart = await fetch(`${BASE}/cart/items/${SKU}`, {
       method: 'PUT',
       headers: {
@@ -132,11 +163,10 @@ describe('[INT] Order — checkout from cart', () => {
 
     expect(checkout.status).toBe(200);
     const checkoutBody = await parseJson<Record<string, unknown>>(checkout);
-    expect(checkoutBody['status']).toBe('SUBMITTED');
+    expect(checkoutBody['status']).toBe('AWAITING_PAYMENT');
     expect(checkoutBody['orderId']).toEqual(expect.any(String));
 
     const orderId = checkoutBody['orderId'] as string;
-    createdOrderId = orderId;
 
     const getOrder = await fetch(`${BASE}/orders/${orderId}`, {
       headers: { Authorization: `Bearer ${userToken}` },
@@ -145,8 +175,11 @@ describe('[INT] Order — checkout from cart', () => {
     expect(getOrder.status).toBe(200);
     const orderBody = await parseJson<Record<string, unknown>>(getOrder);
     expect(orderBody['id']).toBe(orderId);
-    expect(orderBody['status']).toBe('SUBMITTED');
+    expect(orderBody['status']).toBe('AWAITING_PAYMENT');
     expect(orderBody['total']).toBe(5980);
+
+    await payOrder(userToken, orderId, 5980);
+    createdOrderId = orderId;
 
     const listOrders = await fetch(`${BASE}/orders`, {
       headers: { Authorization: `Bearer ${userToken}` },

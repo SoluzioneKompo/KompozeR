@@ -40,13 +40,20 @@ export interface RateLimiters {
   authLimiter: ReturnType<typeof rateLimit>;
 }
 
-/** Builds the gateway rate limiters. Pass `redisUrl` for a shared/distributed store. */
-export function buildRateLimiters(redisUrl?: string): RateLimiters {
+/**
+ * Builds the gateway rate limiters. Pass `redisUrl` for a shared/distributed store.
+ * `limits` overrides the per-window caps (e.g. raised in dev so e2e suites,
+ * which register, log in and poll a lot from one IP, are not throttled).
+ */
+export function buildRateLimiters(
+  redisUrl?: string,
+  limits: { auth?: number; general?: number } = {},
+): RateLimiters {
   const client = redisUrl ? new Redis(redisUrl) : undefined;
 
   const generalLimiter = rateLimit({
     windowMs: 5 * 60 * 1000,
-    limit: 300,
+    limit: limits.general ?? 300,
     standardHeaders: true,
     legacyHeaders: false,
     handler: rateLimitedResponse,
@@ -55,7 +62,7 @@ export function buildRateLimiters(redisUrl?: string): RateLimiters {
 
   const authLimiter = rateLimit({
     windowMs: 15 * 60 * 1000,
-    limit: 10,
+    limit: limits.auth ?? 10,
     standardHeaders: true,
     legacyHeaders: false,
     handler: rateLimitedResponse,

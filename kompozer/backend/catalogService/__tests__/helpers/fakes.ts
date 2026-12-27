@@ -4,7 +4,7 @@
  * Fakes are deterministic and inspectable so tests can assert side effects.
  */
 import { Component }           from '../../src/domain/entities/Component';
-import { ComponentRepository, FindAllResult } from '../../src/domain/ports/ComponentRepository';
+import { CatalogReplacement, ComponentRepository, FindAllResult } from '../../src/domain/ports/ComponentRepository';
 import { ComponentFilter }     from '../../src/domain/ports/ComponentFilter';
 import { CatalogEventPublisher } from '../../src/domain/ports/CatalogEventPublisher';
 import { CatalogEvent }        from '../../src/domain/entities/CatalogEvent';
@@ -71,6 +71,18 @@ export class FakeComponentRepository implements ComponentRepository {
     this.store.delete(id);
   }
 
+  async findAllUnpaged(): Promise<Component[]> {
+    return [...this.store.values()].map(c => ({ ...c }));
+  }
+
+  readonly replaceAllCalls: CatalogReplacement[] = [];
+
+  async replaceAll(replacement: CatalogReplacement): Promise<void> {
+    this.replaceAllCalls.push(replacement);
+    for (const id of replacement.removeIds) this.store.delete(id);
+    for (const c of replacement.upserts) this.store.set(c.id, { ...c });
+  }
+
   // Test utilities.
   all(): Component[] { return [...this.store.values()]; }
   size(): number     { return this.store.size; }
@@ -133,10 +145,32 @@ export function makeComponent(overrides: Partial<Component> = {}): Component {
     isAvailable:    true,
     imageUrl:       'https://cdn.kompo.it/shelf-001.jpg',
     dimensions:     { widthMm: 800, heightMm: 20, depthMm: 300 },
-    compatibleWith: ['KMP-COL-001', 'KMP-COL-002'],
     version:        1,
     createdAt:      new Date('2025-01-01T00:00:00.000Z'),
     updatedAt:      new Date('2025-01-01T00:00:00.000Z'),
     ...overrides,
   };
+}
+
+// StubCatalogFileCodec
+
+import { CatalogFileCodec, CatalogFileFormat, RawCatalogRow } from '../../src/domain/ports/CatalogFileCodec';
+
+/**
+ * Codec stub for use case tests: parse() returns the configured rows,
+ * serialize() records what it was asked to write.
+ */
+export class StubCatalogFileCodec implements CatalogFileCodec {
+  serialized: { components: Component[]; format: CatalogFileFormat }[] = [];
+
+  constructor(public rows: RawCatalogRow[] = []) {}
+
+  async parse(): Promise<RawCatalogRow[]> {
+    return this.rows;
+  }
+
+  async serialize(components: Component[], format: CatalogFileFormat): Promise<Buffer> {
+    this.serialized.push({ components, format });
+    return Buffer.from(`${format}:${components.length}`);
+  }
 }

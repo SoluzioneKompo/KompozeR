@@ -24,13 +24,15 @@
  *   Collections: notificationdb.notifications, notificationdb.notificationSubscriptions
  */
 
-export {};
+import { ADMIN_CREDENTIALS } from '../helpers/adminCredentials';
 
 const BASE = 'http://localhost:3000';
 const RUN = Date.now();
 
-// SKU univoco per ogni run
-const SKU = `INT-NOTIF-${RUN}`;
+// Lo SKU è generato dal backend da category/Type/dimensions (un componente per
+// specifica): una larghezza unica per run evita il 409 sulle run successive.
+const WIDTH_MM = 10_000 + (RUN % 10_000_000);
+const SKU = `TONDO-SKU-RIPIANO-${WIDTH_MM}x303`;
 
 let adminToken = '';
 let userToken = '';
@@ -62,7 +64,7 @@ beforeAll(async () => {
   const adminRes = await fetch(`${BASE}/auth/login`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ username: 'devuser', password: 'devpassword' }),
+    body: JSON.stringify(ADMIN_CREDENTIALS),
   });
   if (!adminRes.ok) {
     throw new Error(`[notif INT] Admin login fallito (${adminRes.status})`);
@@ -123,7 +125,6 @@ beforeAll(async () => {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${adminToken}` },
     body: JSON.stringify({
-      sku: SKU,
       name: `Ripiano Notif ${RUN}`,
       description: 'Creato dal test e2e notifications',
       category: 'TONDO',
@@ -131,8 +132,7 @@ beforeAll(async () => {
       price: 2500,
       isAvailable: true,
       imageUrl: '',
-      dimensions: { widthMm: 800, heightMm: 20, depthMm: 300 },
-      compatibleWith: [],
+      dimensions: { widthMm: WIDTH_MM, heightMm: 20, depthMm: 303 },
     }),
   });
   if (!createRes.ok) {
@@ -215,7 +215,8 @@ describe('[INT] Cart — checkout bloccato da prezzo stale', () => {
     }
 
     expect(res.status).toBe(200);
-    expect(body['status']).toBe('SUBMITTED');
+    // L'ordine viene inoltrato (SUBMITTED) solo dopo la conferma del pagamento.
+    expect(body['status']).toBe('AWAITING_PAYMENT');
   });
 });
 

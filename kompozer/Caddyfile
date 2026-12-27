@@ -1,0 +1,20 @@
+# Caddyfile — ingresso pubblico dello stack di produzione (docker-compose.prod.yml).
+#
+# Caddy ottiene e rinnova da solo il certificato Let's Encrypt per {$DOMAIN}
+# (servono le porte 80/443 aperte e il DNS del dominio che punta al server).
+# Con DOMAIN=localhost usa invece un certificato locale, utile per provare in locale.
+#
+# Tutto il traffico va al frontend (nginx), che serve la SPA e fa proxy di /api
+# (HTTP + WebSocket socket.io) verso l'API Gateway. Il frontend ascolta in HTTPS
+# con un certificato autofirmato interno all'immagine: la tratta Caddy → frontend
+# resta sulla rete Docker, quindi la verifica del certificato è disattivata.
+
+{$DOMAIN} {
+	encode zstd gzip
+
+	reverse_proxy https://frontend:443 {
+		transport http {
+			tls_insecure_skip_verify
+		}
+	}
+}

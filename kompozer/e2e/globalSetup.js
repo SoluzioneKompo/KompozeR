@@ -166,7 +166,7 @@ function detectTargetNeeds() {
   const needsAuth =
     wants.auth || needsCatalog || wants.notifications;
   const needsAdminSeed =
-    wants.catalog || wants.cart || wants.reporting || wants.order;
+    wants.catalog || wants.cad || wants.cart || wants.reporting || wants.order || wants.notifications;
 
   return {
     needsAuth,
@@ -301,14 +301,15 @@ module.exports = async function globalSetup() {
   }
 
   // ── 2. Seed admin idempotente ─────────────────────────────────────────────
-  // Crea/aggiorna devuser (ADMIN) in authdb usando lo script seed del servizio.
-  // Il seed legge DEVUSER.json e fa upsert — rieseguibile senza effetti collaterali.
+  // Crea/aggiorna l'utente ADMIN di DEVUSER.json in authdb usando lo script seed
+  // del servizio (upsert — rieseguibile senza effetti collaterali). I test leggono
+  // le stesse credenziali tramite helpers/adminCredentials.ts.
   const authServiceDir = path.resolve(
     __dirname, '..', 'backend', 'authenticationService',
   );
 
   if (targets.needsAdminSeed) {
-    process.stdout.write('[e2e] Seed admin (devuser in authdb)...');
+    process.stdout.write('[e2e] Seed admin (DEVUSER.json in authdb)...');
     try {
       const npmCmd = resolveNpmCommand();
       execSync(`${npmCmd} run seed`, {
@@ -326,7 +327,8 @@ module.exports = async function globalSetup() {
       process.stdout.write(' WARN\n');
       const msg = err.stderr ? err.stderr.toString().trim() : String(err.message);
       process.stderr.write(
-        `[e2e] Seed fallito — i test ADMIN potrebbero fallire.\n  ${msg}\n`,
+        `[e2e] Seed fallito — i test ADMIN potrebbero fallire.\n  ${msg}\n` +
+        `  Il seed gira sull'host: serve "npm install" in ${authServiceDir}\n`,
       );
     }
   } else {
