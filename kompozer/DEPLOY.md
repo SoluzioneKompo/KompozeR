@@ -1,3 +1,5 @@
+ 
+
 # Deploy di KompozeR su un server
 
 Lo stack di produzione è [docker-compose.prod.yml](docker-compose.prod.yml):
@@ -33,6 +35,7 @@ Qualsiasi VM Linux con Docker va bene (OVH, Hetzner, …). Con Google Cloud:
 
 1. Attiva la prova gratuita (credito di 300 $ per 90 giorni).
 2. **Compute Engine → VM instances → Create**:
+
    - Regione `europe-west8` (Milano), tipo **e2-small** (2 GB) o e2-medium.
    - Disco di avvio: Debian 12, 20 GB.
    - Firewall: spunta **Allow HTTP** e **Allow HTTPS**.
@@ -44,7 +47,6 @@ Qualsiasi VM Linux con Docker va bene (OVH, Hetzner, …). Con Google Cloud:
    curl -fsSL https://get.docker.com | sudo sh
    sudo usermod -aG docker $USER   # poi esci e rientra
    ```
-
 5. Solo per VM da 1 GB (es. e2-micro): aggiungi 2 GB di swap.
 
    ```bash
