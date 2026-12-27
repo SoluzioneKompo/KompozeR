@@ -34,7 +34,7 @@ con MongoDB Atlas **M0**. Va bene per un uso leggero, con pochi utenti.
 **Compute Engine → VM instances → Create instance**:
 
 | Campo | Valore |
-|---|---|
+| --- | --- |
 | Regione | `us-central1` (Iowa). La e2-micro gratuita esiste solo in alcune regioni USA |
 | Tipo di macchina | **e2-micro** (2 vCPU condivise, 1 GB) |
 | Modello di provisioning | **Standard**, non Spot (la Spot non è nel free tier e può essere spenta in qualsiasi momento) |
