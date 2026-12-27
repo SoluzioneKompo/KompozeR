@@ -77,6 +77,11 @@ cd kompozer
 docker compose -f docker-compose.dev.yml down -v
 ```
 
+## Deploy in produzione
+
+Lo stack di produzione (`kompozer/docker-compose.prod.yml`) usa le immagini pubblicate su GHCR,
+MongoDB Atlas e Caddy per l'HTTPS automatico. Guida passo passo: [kompozer/DEPLOY.md](kompozer/DEPLOY.md).
+
 ## Test
 
 Dal workspace `kompozer`:
