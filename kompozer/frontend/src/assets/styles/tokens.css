@@ -80,3 +80,10 @@
   --sidebar-width: 240px;
   --content-max-width: 1200px;
 }
+
+/* The header wraps to two rows here (see AppHeader.vue). */
+@media (max-width: 900px) and (min-height: 561px) {
+  :root {
+    --header-height: 94px;
+  }
+}
