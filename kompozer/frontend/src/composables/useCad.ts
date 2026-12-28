@@ -113,7 +113,6 @@ export function useCad() {
     categoryLoading.value = true;
     try {
       selected.value = await cadService.setCategory(selected.value.id, category);
-      notifications.addToast('success', t('cad.toasts.categoryUpdated'));
       await loadList();
     } catch (e) {
       const msg = e instanceof ApiError ? e.message : t('cad.toasts.categoryUpdateError');
@@ -131,7 +130,6 @@ export function useCad() {
     depthLoading.value = true;
     try {
       selected.value = await cadService.setDepth(selected.value.id, depthMm);
-      notifications.addToast('success', t('cad.toasts.depthUpdated'));
       await loadList();
     } catch (e) {
       const msg = e instanceof ApiError ? e.message : t('cad.toasts.depthUpdateError');
@@ -149,7 +147,6 @@ export function useCad() {
     columnPlanLoading.value = true;
     try {
       selected.value = await cadService.setColumnPlan(selected.value.id, columnPlan);
-      notifications.addToast('success', t('cad.toasts.columnPlanUpdated'));
       await loadList();
     } catch (e) {
       const msg = e instanceof ApiError ? e.message : t('cad.toasts.columnPlanUpdateError');
@@ -167,7 +164,6 @@ export function useCad() {
     designLoading.value = true;
     try {
       selected.value = await cadService.updateDesign(selected.value.id, columnDesigns, terminalSelections);
-      notifications.addToast('success', t('cad.toasts.designUpdated'));
       await loadList();
     } catch (e) {
       const msg = e instanceof ApiError ? e.message : t('cad.toasts.designUpdateError');

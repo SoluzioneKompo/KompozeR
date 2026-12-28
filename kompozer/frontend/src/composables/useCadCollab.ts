@@ -348,6 +348,7 @@ export function useCadCollab({ selected, reloadSelected, refreshAllNextOptions }
     collabMode,
     collabSessionCode,
     collabStatusLabel,
+    collabParticipants,
     isCollabOwner,
     showCollabModal,
     startCollabLoading,

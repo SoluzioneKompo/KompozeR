@@ -1,47 +1,52 @@
 <script setup lang="ts">
 /** Step: terminal (cap) height for each upright line. */
+import { computed } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { formatCm } from '@/utils/cadFormat';
+import CadPills from '@/components/configurator/CadPills.vue';
 
-defineProps<{
-  spines: Array<{ spineIndex: number; leftColumnNumber: number | null; rightColumnNumber: number | null }>;
+type Spine = { spineIndex: number; leftColumnNumber: number | null; rightColumnNumber: number | null };
+
+const props = defineProps<{
+  spines: Spine[];
+  activeSpine: number;
   availableHeights: number[];
   heightBySpine: Record<number, number | null>;
   disabled: boolean;
 }>();
-const emit = defineEmits<{ select: [spineIndex: number, heightMm: number] }>();
+const emit = defineEmits<{ 'select-spine': [spineIndex: number]; select: [spineIndex: number, heightMm: number] }>();
 
 const { t } = useI18n();
+
+function spineLabel(spine: Spine): string {
+  return spine.leftColumnNumber && spine.rightColumnNumber
+    ? t('cad.terminalStep.innerLabel', { left: spine.leftColumnNumber, right: spine.rightColumnNumber })
+    : t(spine.leftColumnNumber ? 'cad.terminalStep.rightLabel' : 'cad.terminalStep.leftLabel');
+}
+
+const activeLabel = computed(() => {
+  const spine = props.spines[props.activeSpine];
+  return spine ? spineLabel(spine) : '';
+});
 </script>
 
 <template>
-  <article class="control-card">
-    <h3>{{ t('cad.terminalStep.title') }}</h3>
-    <p class="mini muted">{{ t('cad.terminalStep.hint') }}</p>
-    <p class="mini muted" v-if="availableHeights.length === 0">
-      {{ t('cad.terminalStep.noHeightsAvailable') }}
-    </p>
-    <div class="column-widths" v-else>
-      <label v-for="spine in spines" :key="`spine-${spine.spineIndex}`" class="field">
-        <span class="field__label">
-          {{
-            spine.leftColumnNumber && spine.rightColumnNumber
-              ? t('cad.terminalStep.innerLabel', { left: spine.leftColumnNumber, right: spine.rightColumnNumber })
-              : t('cad.terminalStep.outerLabel', { n: spine.leftColumnNumber ?? spine.rightColumnNumber })
-          }}
-        </span>
-        <select
-          class="field__input"
-          :aria-label="t('cad.terminalStep.selectAriaLabel', { spine: spine.spineIndex })"
-          :disabled="disabled"
-          :value="heightBySpine[spine.spineIndex] ?? undefined"
-          @change="emit('select', spine.spineIndex, Number(($event.target as HTMLSelectElement).value))"
-        >
-          <option v-for="height in availableHeights" :key="`term-${spine.spineIndex}-${height}`" :value="height">
-            {{ formatCm(height) }}
-          </option>
-        </select>
-      </label>
-    </div>
-  </article>
+  <p v-if="availableHeights.length === 0" class="cad-hint">{{ t('cad.terminalStep.noHeightsAvailable') }}</p>
+  <template v-else>
+    <CadPills
+      class="cad-pills--compact"
+      :options="spines.map((spine) => ({ value: spine.spineIndex, label: String(spine.spineIndex + 1), title: spineLabel(spine) }))"
+      :selected="activeSpine"
+      :label="t('cad.terminalStep.chooseSpine')"
+      @select="emit('select-spine', $event)"
+    />
+    <p class="cad-label">{{ activeLabel }}</p>
+    <CadPills
+      :options="availableHeights.map((height) => ({ value: height, label: formatCm(height) }))"
+      :selected="heightBySpine[activeSpine] ?? null"
+      :label="activeLabel"
+      :disabled="disabled"
+      @select="emit('select', activeSpine, $event)"
+    />
+  </template>
 </template>

@@ -1,9 +1,13 @@
-/** Read-only state derived from the selected configuration: progress, permissions, geometry, totals. */
+/** Read-only state derived from the selected configuration: permissions, geometry, hints, totals. */
 import { computed, type Ref } from 'vue';
-import type { ConfigurationDto } from '@/types/cad';
+import { useI18n } from 'vue-i18n';
+import type { ColumnPlan, ConfigurationDto } from '@/types/cad';
 import type { useCadCatalog } from '@/composables/useCadCatalog';
 import { computeAssemblyGeometry } from '@/utils/cadAssembly';
 import { resolveShelfRoles, type ShelfRole } from '@/utils/shelfRoleResolver';
+
+/** Why nothing can be placed in an empty column, and what unblocks it. */
+export type BlockedColumnHint = { kind: 'fillNeighbour'; columnNumber: number } | { kind: 'incompatibleNeighbour' };
 
 type Catalog = ReturnType<typeof useCadCatalog>;
 
@@ -12,28 +16,9 @@ export function useCadDesignState(
   shelfWidthsDraft: Ref<number[]>,
   { depthRequired, availableTerminalHeights }: Pick<Catalog, 'depthRequired' | 'availableTerminalHeights'>,
 ) {
-  const currentStepIndex = computed(() => {
-    if (!selected.value) return 0;
-    switch (selected.value.status) {
-      case 'DRAFT':
-        return 0;
-      case 'CATEGORY_SELECTED':
-        return 1;
-      case 'COLUMNS_DEFINED':
-        return 2;
-      case 'DESIGN_IN_PROGRESS':
-        return 2;
-      case 'READY_FOR_FINALIZE':
-        return 3;
-      case 'FINALIZED':
-        return 4;
-      default:
-        return 0;
-    }
-  });
+  const { t } = useI18n();
 
-  const canFinalize = computed(() => selected.value?.status === 'READY_FOR_FINALIZE');
-  const canEditCategory = computed(() => selected.value && selected.value.status !== 'FINALIZED');
+  const canEditCategory = computed(() => !!selected.value && selected.value.status !== 'FINALIZED');
   const canEditDepth = computed(() => !!selected.value && !!selected.value.category && selected.value.status !== 'FINALIZED');
   const canEditColumns = computed(() => {
     if (!selected.value) return false;
@@ -55,14 +40,6 @@ export function useCadDesignState(
       selected.value.status === 'READY_FOR_FINALIZE'
     );
   });
-
-  /** True once category (and depth, when the category requires one) is picked — mirrors depthRequired's "appear only when reachable" pattern for the columns step. */
-  const columnsReachable = computed(() => {
-    if (!selected.value?.category) return false;
-    return !depthRequired.value || selected.value.depthMm != null;
-  });
-  /** True once a column plan is actually saved — the design and terminal steps only make sense against real spines, not the pre-save draft widths. */
-  const designReachable = computed(() => !!selected.value?.columnPlan);
 
   const totalPrice = computed(() => {
     const bom = selected.value?.bom ?? [];
@@ -144,10 +121,54 @@ export function useCadDesignState(
     });
   });
 
+  /** Columns as proposed before the first save, so that the drawing starts with the columns step. */
+  const draftPlan = computed((): ColumnPlan => ({
+    columnCount: orderedColumns.value.length,
+    columns: orderedColumns.value.map(({ index, shelfWidthMm }) => ({ index, shelfWidthMm })),
+  }));
+
+  /** Empty columns between two filled ones (1-based). Mirrors the backend's ColumnContinuity rule. */
+  const gapColumnNumbers = computed(() => {
+    const filled = canvasColumns.value.map((column) => column.levels.length > 0);
+    const first = filled.indexOf(true);
+    const last = filled.lastIndexOf(true);
+    return filled.flatMap((isFilled, position) => (!isFilled && position > first && position < last ? [position + 1] : []));
+  });
+
+  const canFinalize = computed(
+    () => selected.value?.status === 'READY_FOR_FINALIZE' && gapColumnNumbers.value.length === 0,
+  );
+
+  /** What is still missing before the unit can be finalized; empty when nothing is. */
+  const finalizeHint = computed(() => {
+    if (canFinalize.value || selected.value?.status === 'FINALIZED') return '';
+    if (gapColumnNumbers.value.length > 0) {
+      return t('cad.finalizeStep.gapHint', { columns: gapColumnNumbers.value.join(', ') }, gapColumnNumbers.value.length);
+    }
+    return canvasColumns.value.some((column) => column.levels.length > 0)
+      ? t('cad.finalizeStep.incompleteHint')
+      : t('cad.finalizeStep.emptyHint');
+  });
+
+  /**
+   * Explains an empty column with no available height. Its first shelf hangs on
+   * the neighbours' uprights: with an empty column still beside it, filling that
+   * one first makes room for a bridge; otherwise the neighbour's foot is too low.
+   */
+  function blockedHintFor(columnIndex: number): BlockedColumnHint | null {
+    const columns = canvasColumns.value;
+    const position = columns.findIndex((column) => column.index === columnIndex);
+    if (position === -1 || columns[position].levels.length > 0) return null;
+    const emptyNeighbour = [position + 1, position - 1].find((other) => columns[other]?.levels.length === 0);
+    return emptyNeighbour == null
+      ? { kind: 'incompatibleNeighbour' }
+      : { kind: 'fillNeighbour', columnNumber: emptyNeighbour + 1 };
+  }
+
   /** Realistic 2D assembly geometry (feet/uprights/terminals/shelves) for the schema panel. */
   const assembly = computed(() =>
     computeAssemblyGeometry(
-      selected.value?.columnPlan,
+      selected.value?.columnPlan ?? (canEditColumns.value ? draftPlan.value : null),
       selected.value?.columnDesigns,
       selected.value?.terminalSelections,
       availableTerminalHeights.value[0] ?? null,
@@ -155,17 +176,15 @@ export function useCadDesignState(
   );
 
   return {
-    currentStepIndex,
     canFinalize,
+    finalizeHint,
+    blockedHintFor,
     canEditCategory,
     canEditDepth,
     canEditColumns,
     canEditDesign,
-    columnsReachable,
-    designReachable,
     totalPrice,
     spines,
-    isQuadro,
     shelfRoleFor,
     canvasColumns,
     assembly,

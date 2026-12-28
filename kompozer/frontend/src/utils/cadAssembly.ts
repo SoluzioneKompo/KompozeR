@@ -32,7 +32,9 @@ export interface AssemblyGeometry {
   totalHeightMm: number;
   pieces: AssemblyPiece[];
   /** Center x (mm) and width (mm) per column, for labels below the drawing. */
-  columnLabels: Array<{ index: number; centerXMm: number; widthMm: number; shelfWidthMm: number }>;
+  columnLabels: Array<{ index: number; centerXMm: number; widthMm: number; shelfWidthMm: number; isEmpty: boolean }>;
+  /** Left edge (mm) of each post line, columnCount + 1 entries. */
+  spineLeftXMm: number[];
 }
 
 function resolveAdjacentPositions(spineIndex: number, columnCount: number): number[] {
@@ -82,7 +84,7 @@ export function computeAssemblyGeometry(
   );
   const columns = columnPlan?.columns ?? [];
   if (columns.length === 0) {
-    return { totalWidthMm: 1, totalHeightMm: 1, pieces: [], columnLabels: [] };
+    return { totalWidthMm: 1, totalHeightMm: 1, pieces: [], columnLabels: [], spineLeftXMm: [] };
   }
 
   const sortedColumns = [...columns].sort((a, b) => a.index - b.index);
@@ -142,8 +144,9 @@ export function computeAssemblyGeometry(
       centerXMm: (left + right) / 2,
       widthMm: right - left,
       shelfWidthMm: column.shelfWidthMm,
+      isEmpty: levels.length === 0,
     });
   });
 
-  return { totalWidthMm, totalHeightMm, pieces, columnLabels };
+  return { totalWidthMm, totalHeightMm, pieces, columnLabels, spineLeftXMm: spineLeftX };
 }

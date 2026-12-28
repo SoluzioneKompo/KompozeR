@@ -1,102 +1,106 @@
 <script setup lang="ts">
-/** Step: shelf levels per column, added or removed from the top. */
+/** Step: shelf levels of the active column, added or removed from the top. */
+import { computed } from 'vue';
 import { useI18n } from 'vue-i18n';
 import type { NextOption } from '@/types/cad';
-import { SHELF_THICKNESS_MM } from '@/utils/cadAssembly';
+import type { BlockedColumnHint } from '@/composables/useCadDesignState';
 import { formatCm } from '@/utils/cadFormat';
 import { typeLabel } from '@/utils/catalogGrouping';
 import type { ShelfRole } from '@/utils/shelfRoleResolver';
+import CadPills from '@/components/configurator/CadPills.vue';
 
-/** Gap picked per column index. Entries are edited in place on the parent's reactive record. */
-const selectedGaps = defineModel<Record<number, number | null>>('selectedGaps', { required: true });
-defineProps<{
+const props = defineProps<{
   columns: Array<{ index: number; shelfWidthMm: number; levels: number[] }>;
-  isQuadro: boolean;
-  disabled: boolean;
-  optionsFor: (columnIndex: number) => NextOption[];
-  hasBridgeOption: (columnIndex: number) => boolean;
+  activeColumn: number;
+  options: NextOption[];
+  selectedGap: number | null;
+  /** Set when the column is empty and nothing can be placed in it yet. */
+  blockedHint: BlockedColumnHint | null;
   shelfRoleFor: (columnIndex: number, levelMm: number) => ShelfRole;
+  /** The configuration can no longer be edited. */
+  disabled: boolean;
+  saving: boolean;
 }>();
-const emit = defineEmits<{ add: [columnIndex: number]; remove: [columnIndex: number] }>();
+const emit = defineEmits<{
+  'select-column': [columnIndex: number];
+  'select-gap': [heightMm: number];
+  add: [];
+  remove: [];
+}>();
 
 const { t } = useI18n();
+
+const levels = computed(() => props.columns.find((column) => column.index === props.activeColumn)?.levels ?? []);
+const hasBridge = computed(() => props.options.some((option) => option.kind === 'bridge'));
+
+function optionLabel(option: NextOption): string {
+  const suffix =
+    option.kind === 'bridge' ? t('cad.designStep.bridgeSuffix')
+    : option.kind === 'stacked' ? t('cad.designStep.stackedSuffix')
+    : '';
+  return formatCm(option.heightMm) + suffix;
+}
 </script>
 
 <template>
-  <article class="control-card">
-    <h3>{{ t('cad.designStep.title') }}</h3>
-    <p class="mini muted">{{ t('cad.designStep.fixedThickness', { cm: formatCm(SHELF_THICKNESS_MM) }) }}</p>
+  <CadPills
+    v-if="columns.length > 1"
+    class="cad-pills--compact"
+    :options="columns.map(({ index }) => ({ value: index, label: String(index + 1), title: t('cad.designStep.columnLabel', { n: index + 1 }) }))"
+    :selected="activeColumn"
+    :label="t('cad.columnsStep.chooseColumn')"
+    @select="emit('select-column', $event)"
+  />
 
-    <div class="design-columns">
-      <article v-for="column in columns" :key="`design-col-${column.index}`" class="design-column">
-        <header>
-          <strong>{{ t('cad.designStep.columnLabel', { n: column.index + 1 }) }}</strong>
-          <span>{{ formatCm(column.shelfWidthMm) }}</span>
-        </header>
+  <ul v-if="levels.length > 0" class="cad-levels" :aria-label="t('cad.designStep.currentLevels')">
+    <li v-for="level in levels" :key="level">
+      {{ formatCm(level) }}
+      <span v-if="shelfRoleFor(activeColumn, level) !== 'NORMALE'" class="cad-role">{{ t(`cad.designStep.role.${shelfRoleFor(activeColumn, level)}`) }}</span>
+    </li>
+  </ul>
 
-        <ul v-if="isQuadro && column.levels.length > 0" class="mini muted level-list">
-          <li v-for="level in column.levels" :key="`lvl-${column.index}-${level}`">
-            {{ formatCm(level) }}
-            <span
-              v-if="shelfRoleFor(column.index, level) !== 'NORMALE'"
-              class="role-badge"
-              :class="shelfRoleFor(column.index, level) === 'BORDO' ? 'role-badge--bordo' : 'role-badge--intermezzo'"
-            >{{ shelfRoleFor(column.index, level) }}</span>
-          </li>
-        </ul>
-        <p v-else class="mini muted">{{ t('cad.designStep.currentLevels', { levels: column.levels.length > 0 ? column.levels.map(formatCm).join(', ') : t('cad.designStep.none') }) }}</p>
-        <p class="mini muted">
-          {{
-            column.levels.length === 0
-              ? t('cad.designStep.firstLevelHint', { type: typeLabel('PIEDINO') })
-              : t('cad.designStep.nextLevelHint', { type: typeLabel('MONTANTE') })
-          }}
-        </p>
-        <p v-if="hasBridgeOption(column.index)" class="mini bridge-hint">
-          🌉 <span v-html="t('cad.designStep.bridgeHint')"></span>
-        </p>
+  <template v-if="!disabled">
+    <template v-if="options.length > 0">
+      <p class="cad-label">
+        {{ levels.length === 0
+          ? t('cad.designStep.firstLevelLabel', { type: typeLabel('PIEDINO') })
+          : t('cad.designStep.nextLevelLabel', { type: typeLabel('MONTANTE') }) }}
+      </p>
+      <CadPills
+        :options="options.map((option) => ({ value: option.heightMm, label: optionLabel(option) }))"
+        :selected="selectedGap"
+        :label="t('cad.designStep.selectHeightAriaLabel', { n: activeColumn + 1 })"
+        :disabled="saving"
+        @select="emit('select-gap', $event)"
+      />
+      <p v-if="hasBridge" class="cad-hint">{{ t('cad.designStep.bridgeHint') }}</p>
+    </template>
+    <p v-else-if="blockedHint" class="cad-notice" role="status">
+      {{ blockedHint.kind === 'fillNeighbour'
+        ? t('cad.designStep.fillNeighbourFirst', { n: blockedHint.columnNumber })
+        : t('cad.designStep.incompatibleNeighbour') }}
+    </p>
+    <p v-else class="cad-hint">{{ t('cad.designStep.noOptionsAvailable') }}</p>
 
-        <label class="field" v-if="optionsFor(column.index).length > 0">
-          <span class="field__label">{{ t('cad.designStep.pieceHeightLabel') }}</span>
-          <select
-            class="field__input field__input--column-select"
-            :aria-label="t('cad.designStep.selectHeightAriaLabel', { n: column.index + 1 })"
-            :disabled="disabled"
-            v-model.number="selectedGaps[column.index]"
-          >
-            <option
-              v-for="option in optionsFor(column.index)"
-              :key="`opt-${column.index}-${option.heightMm}`"
-              :value="option.heightMm"
-            >
-                {{ formatCm(option.heightMm) }}{{ option.kind === 'bridge' ? t('cad.designStep.bridgeSuffix') : '' }}{{ option.kind === 'stacked' ? t('cad.designStep.stackedSuffix') : '' }}
-            </option>
-          </select>
-        </label>
-
-        <p class="mini muted" v-if="optionsFor(column.index).length === 0">
-          {{ t('cad.designStep.noOptionsAvailable') }}
-        </p>
-
-        <div class="actions-row">
-          <button
-            class="btn btn--primary btn--small"
-            :aria-label="t('cad.designStep.addLevelAriaLabel', { n: column.index + 1 })"
-            :disabled="disabled || !selectedGaps[column.index]"
-            @click="emit('add', column.index)"
-          >
-            {{ t('cad.designStep.addLevel') }}
-          </button>
-          <button
-            class="btn btn--light btn--small"
-            :aria-label="t('cad.designStep.removeLastAriaLabel', { n: column.index + 1 })"
-            :disabled="disabled || column.levels.length === 0"
-            @click="emit('remove', column.index)"
-          >
-            {{ t('cad.designStep.removeLast') }}
-          </button>
-        </div>
-      </article>
+    <div class="cad-actions">
+      <button
+        type="button"
+        class="cad-button cad-button--primary"
+        :aria-label="t('cad.designStep.addLevelAriaLabel', { n: activeColumn + 1 })"
+        :disabled="saving || !selectedGap"
+        @click="emit('add')"
+      >
+        {{ t('cad.designStep.addLevel') }}
+      </button>
+      <button
+        type="button"
+        class="cad-button"
+        :aria-label="t('cad.designStep.removeLastAriaLabel', { n: activeColumn + 1 })"
+        :disabled="saving || levels.length === 0"
+        @click="emit('remove')"
+      >
+        {{ t('cad.designStep.removeLast') }}
+      </button>
     </div>
-  </article>
+  </template>
 </template>

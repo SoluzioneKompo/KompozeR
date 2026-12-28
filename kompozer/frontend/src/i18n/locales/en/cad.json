@@ -1,15 +1,22 @@
 {
   "header": {
-    "title": "CAD Configurator",
-    "subtitle": "Design workspace with an independent graphic schematic",
-    "refreshDetail": "Refresh detail",
-    "loadingDetail": "Loading detail..."
+    "refreshDetail": "Reload configuration",
+    "loadingDetail": "Loading configuration..."
+  },
+  "status": {
+    "DRAFT": "Draft",
+    "CATEGORY_SELECTED": "Getting started",
+    "COLUMNS_DEFINED": "Columns set",
+    "DESIGN_IN_PROGRESS": "In design",
+    "READY_FOR_FINALIZE": "Ready to finalize",
+    "FINALIZED": "Finalized"
+  },
+  "panel": {
+    "title": "Configuration steps"
   },
   "collab": {
-    "sessionLabel": "Session",
     "start": "Collaborate",
     "starting": "Starting...",
-    "codePrefix": "Code:",
     "endSession": "End session",
     "statusSelectOrCreate": "Select or create a configuration",
     "statusActive": "Collaboration active · {count} participants · Code: {code}",
@@ -21,7 +28,8 @@
       "shareInstruction": "Share this code with whoever you want to invite:",
       "note": "Both registered users and guests can use it. The session ends when you leave the configuration.",
       "copyCode": "Copy code"
-    }
+    },
+    "participants": "{count} in session"
   },
   "create": {
     "title": "Create new configuration",
@@ -36,79 +44,77 @@
     "joinButton": "Join with code"
   },
   "steps": {
-    "category": "Category",
+    "category": "Line",
+    "depth": "Depth",
     "columns": "Columns",
-    "design": "Design",
-    "finalize": "Finalize"
+    "levels": "Shelves",
+    "terminals": "Terminals"
   },
-  "meta": {
-    "configuration": "Configuration",
-    "status": "Status",
-    "lastUpdate": "Last update"
-  },
-  "categoryStep": {
-    "title": "Step 1 - Category",
-    "label": "Category",
-    "placeholder": "Select category",
-    "saving": "Saving..."
+  "summary": {
+    "columns": "{n} column | {n} columns",
+    "shelves": "{n} shelf | {n} shelves"
   },
   "depthStep": {
-    "title": "Depth",
     "label": "Shelf depth",
-    "placeholder": "Select depth",
-    "hint": "Filters the sizes offered in the next steps. Changing it after columns or levels are defined resets the configuration.",
-    "saving": "Saving..."
+    "hint": "Changing it after columns or shelves are set clears the following steps."
   },
   "columnsStep": {
-    "title": "Step 2 - Column plan",
-    "countLabel": "Number of columns (1-8)",
+    "countLabel": "Number of columns",
+    "add": "Add column",
+    "remove": "Remove column",
+    "chooseColumn": "Choose column",
+    "widthLabel": "Column {n} width",
     "loadingWidths": "Loading widths from catalog...",
-    "noShelvesAvailable": "No shelf available for the selected category.",
+    "noShelvesAvailable": "No shelf available for this line.",
     "columnLabel": "Column {n}",
-    "saving": "Saving..."
+    "continue": "Continue to shelves"
   },
   "designStep": {
-    "title": "Step 3 - Level construction (+ / -)",
-    "fixedThickness": "Fixed shelf thickness: {cm}",
     "columnLabel": "Column {n}",
-    "currentLevels": "Current levels: {levels}",
-    "none": "none",
-    "firstLevelHint": "First level: choose a {type} or a bridge to adjacent columns",
-    "nextLevelHint": "Next level: choose a {type} or a bridge",
-    "bridgeHint": "You can create a <strong>bridge</strong>: merge this column with the adjacent ones by spanning a taller gap than single uprights allow.",
-    "pieceHeightLabel": "Piece height to add",
-    "selectHeightAriaLabel": "Select height to add for column {n}",
+    "currentLevels": "Shelf heights from the floor",
+    "firstLevelLabel": "First shelf: height from the floor ({type})",
+    "nextLevelLabel": "Next shelf: space above the last one ({type})",
+    "selectHeightAriaLabel": "Height to add to column {n}",
+    "bridgeHint": "\"Bridge\" heights rest on the uprights of the columns next to this one.",
     "bridgeSuffix": " · bridge",
     "stackedSuffix": " · stacked",
-    "noOptionsAvailable": "No option available for this column under the current constraints.",
-    "addLevel": "+ Level",
-    "addLevelAriaLabel": "Add level to column {n}",
-    "removeLast": "- Last",
-    "removeLastAriaLabel": "Remove last level from column {n}"
+    "noOptionsAvailable": "No height available above the last shelf.",
+    "fillNeighbourFirst": "No compatible height here yet. Fill column {n} first, with the same foot as the column already done: then you can add a bridge here.",
+    "incompatibleNeighbour": "No height is compatible with the columns next to this one. Try a taller foot in the neighbouring column.",
+    "addLevel": "Add shelf",
+    "addLevelAriaLabel": "Add shelf to column {n}",
+    "removeLast": "Remove last",
+    "removeLastAriaLabel": "Remove the last shelf from column {n}",
+    "role": {
+      "BORDO": "Edge",
+      "INTERMEDIO": "Middle"
+    }
   },
   "terminalStep": {
-    "title": "Terminals",
-    "hint": "Choose the terminal height for each spine (an outer column or the joint between two adjacent columns). Saved automatically.",
-    "noHeightsAvailable": "No terminal available in the catalog for this category.",
-    "outerLabel": "Column {n} terminal",
-    "innerLabel": "Terminal between column {left} and {right}",
-    "selectAriaLabel": "Select terminal height for spine {spine}"
+    "noHeightsAvailable": "No terminal available in the catalog for this line.",
+    "chooseSpine": "Choose upright",
+    "leftLabel": "Left side terminal",
+    "rightLabel": "Right side terminal",
+    "innerLabel": "Terminal between column {left} and {right}"
   },
   "finalizeStep": {
-    "title": "Step 4 - Finalization",
     "finalizing": "Finalizing...",
-    "finalizeButton": "Finalize and send to cart",
-    "hint": "Finalization is only available in READY_FOR_FINALIZE."
+    "finalizeButton": "Add to cart",
+    "goToCart": "Go to cart",
+    "emptyHint": "Add at least one shelf.",
+    "gapHint": "Column {columns} is empty between two filled columns: add at least one shelf. | Columns {columns} are empty between filled columns: add at least one shelf to each.",
+    "incompleteHint": "The catalog lacks components for this unit."
   },
   "schema": {
-    "title": "Graphic schematic",
-    "subtitle": "Real-scale side view of the current structure",
+    "title": "Drawing of the unit",
     "zoomOut": "Zoom out",
     "zoomIn": "Zoom in",
-    "zoomReset": "Reset zoom to 100%",
-    "zoomFit": "Fit"
+    "zoomFit": "Fit to screen",
+    "emptyCategory": "Choose a line to start",
+    "emptyDepth": "Choose the depth to see the columns"
   },
   "bom": {
+    "open": "View components",
     "title": "Bill of materials",
     "subtitle": "Preview updated in real time from the backend",
     "empty": "No component available: complete the design steps.",
@@ -150,13 +156,9 @@
     "loadListError": "Error loading configurations",
     "loadDetailError": "Error loading configuration detail",
     "createError": "Error creating configuration",
-    "categoryUpdated": "Category updated",
     "categoryUpdateError": "Error updating category",
-    "depthUpdated": "Depth updated",
     "depthUpdateError": "Error updating depth",
-    "columnPlanUpdated": "Column plan updated",
     "columnPlanUpdateError": "Error updating column plan",
-    "designUpdated": "Column design updated",
     "designUpdateError": "Error updating design",
     "nextOptionsError": "Error retrieving available options",
     "columnNotFound": "Column {n} not found",

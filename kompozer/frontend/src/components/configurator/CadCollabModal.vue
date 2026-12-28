@@ -1,9 +1,9 @@
 <script setup lang="ts">
-/** Shows the session code to share with collaborators. */
+/** Shows the session code to share; the owner can also end the session here. */
 import { useI18n } from 'vue-i18n';
 
-defineProps<{ sessionCode: string }>();
-const emit = defineEmits<{ close: []; copy: [] }>();
+defineProps<{ sessionCode: string; isOwner: boolean }>();
+const emit = defineEmits<{ close: []; copy: []; end: [] }>();
 
 const { t } = useI18n();
 </script>
@@ -20,6 +20,7 @@ const { t } = useI18n();
       <p class="mini muted">{{ t('cad.collab.modal.note') }}</p>
       <div class="actions-row">
         <button class="btn btn--primary" @click="emit('copy')">{{ t('cad.collab.modal.copyCode') }}</button>
+        <button v-if="isOwner" class="btn btn--light" @click="emit('end')">{{ t('cad.collab.endSession') }}</button>
       </div>
     </article>
   </div>

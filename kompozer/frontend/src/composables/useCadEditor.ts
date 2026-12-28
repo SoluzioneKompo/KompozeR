@@ -1,11 +1,13 @@
 /** Editing workflow: step drafts, auto-save actions, and the confirmations required before losing a design. */
-import { nextTick, ref, watch } from 'vue';
+import { ref, watch } from 'vue';
 import type { Category, ColumnPlan, TerminalSelection } from '@/types/cad';
 import type { useCad } from '@/composables/useCad';
 import type { useCadCatalog } from '@/composables/useCadCatalog';
 import type { useCadCollab } from '@/composables/useCadCollab';
 import type { useCadNextOptions } from '@/composables/useCadNextOptions';
 import { SHELF_THICKNESS_MM } from '@/utils/cadAssembly';
+
+export const MAX_COLUMNS = 8;
 
 interface CadEditorDeps {
   cad: ReturnType<typeof useCad>;
@@ -28,11 +30,8 @@ export function useCadEditor({ cad, catalog, nextOptions, broadcastCollabOperati
   const { availableShelfWidths, availableTerminalHeights } = catalog;
   const { selectedGapByColumn, effectiveOptions, refreshOptionsAround } = nextOptions;
 
-  const columnCountDraft = ref(2);
+  /** Shelf width per column: the saved plan, or the user's choices until a plan is saved. */
   const shelfWidthsDraft = ref<number[]>([800, 800]);
-
-  const categoryDraft = ref('');
-  const depthDraft = ref<number | ''>('');
 
   const showResetConfirm = ref(false);
   const showResetFinalConfirm = ref(false);
@@ -42,35 +41,15 @@ export function useCadEditor({ cad, catalog, nextOptions, broadcastCollabOperati
   const pendingColumnPlan = ref<ColumnPlan | null>(null);
   const terminalHeightBySpine = ref<Record<number, number | null>>({});
 
-  watch(selected, (value) => {
-    if (!value) {
-      return;
+  /** Realigns the draft with the saved plan, e.g. after a cancelled or failed change. */
+  function syncShelfWidths(): void {
+    const plan = selected.value?.columnPlan;
+    if (plan) {
+      shelfWidthsDraft.value = [...plan.columns].sort((a, b) => a.index - b.index).map((column) => column.shelfWidthMm);
     }
+  }
 
-    categoryDraft.value = value.category ?? '';
-    depthDraft.value = value.depthMm ?? '';
-
-    if (value.columnPlan) {
-      columnCountDraft.value = value.columnPlan.columnCount;
-      shelfWidthsDraft.value = value.columnPlan.columns
-        .slice()
-        .sort((a, b) => a.index - b.index)
-        .map((column) => column.shelfWidthMm);
-    }
-  }, { immediate: true });
-
-  watch(columnCountDraft, (count) => {
-    const safeCount = Math.max(1, Math.min(8, count));
-    if (safeCount !== count) {
-      columnCountDraft.value = safeCount;
-      return;
-    }
-
-    shelfWidthsDraft.value = Array.from(
-      { length: safeCount },
-      (_, index) => shelfWidthsDraft.value[index] ?? availableShelfWidths.value[0] ?? 800,
-    );
-  });
+  watch(selected, syncShelfWidths, { immediate: true });
 
   watch(() => availableShelfWidths.value, (widths) => {
     if (widths.length === 0) {
@@ -106,19 +85,12 @@ export function useCadEditor({ cad, catalog, nextOptions, broadcastCollabOperati
     { immediate: true },
   );
 
-  /** Clamps and synchronizes the draft number of columns for plan editing. */
-  function syncDraftLengths(nextCount: number): void {
-    const safeCount = Math.max(1, Math.min(8, nextCount));
-    columnCountDraft.value = safeCount;
-  }
-
   /** Saves selected category, with reset confirmation when design already progressed. */
-  async function saveCategory(value: string): Promise<void> {
-    if (!selected.value || !value) {
+  async function saveCategory(nextCategory: Category): Promise<void> {
+    if (!selected.value) {
       return;
     }
 
-    const nextCategory = value as Category;
     if (nextCategory === selected.value.category) {
       return;
     }
@@ -137,15 +109,6 @@ export function useCadEditor({ cad, catalog, nextOptions, broadcastCollabOperati
     const baseVersion = selected.value.version;
     await updateCategory(nextCategory);
     await broadcastCollabOperation('category', nextCategory, baseVersion);
-  }
-
-  /** Saves currently selected category draft; triggered automatically on select change. */
-  async function submitCategory(): Promise<void> {
-    if (!categoryDraft.value) {
-      return;
-    }
-
-    await saveCategory(categoryDraft.value);
   }
 
   /** Saves selected depth, with reset confirmation when design already progressed. */
@@ -170,15 +133,6 @@ export function useCadEditor({ cad, catalog, nextOptions, broadcastCollabOperati
     }
 
     await updateDepth(value);
-  }
-
-  /** Saves currently selected depth draft; triggered automatically on select change. */
-  async function submitDepth(): Promise<void> {
-    if (depthDraft.value === '') {
-      return;
-    }
-
-    await saveDepth(Number(depthDraft.value));
   }
 
   /** Advances reset confirmation flow to final irreversible confirmation. */
@@ -220,6 +174,7 @@ export function useCadEditor({ cad, catalog, nextOptions, broadcastCollabOperati
     pendingCategory.value = null;
     pendingDepth.value = null;
     pendingColumnPlan.value = null;
+    syncShelfWidths();
   }
 
   /** Persists a column plan and broadcasts the change to any active collab session. */
@@ -230,6 +185,7 @@ export function useCadEditor({ cad, catalog, nextOptions, broadcastCollabOperati
 
     const baseVersion = selected.value.version;
     await updateColumnPlan(columnPlan);
+    syncShelfWidths();
     await broadcastCollabOperation('columnPlan', columnPlan, baseVersion);
   }
 
@@ -245,11 +201,11 @@ export function useCadEditor({ cad, catalog, nextOptions, broadcastCollabOperati
     }
 
     const columnPlan: ColumnPlan = {
-      columnCount: columnCountDraft.value,
+      columnCount: shelfWidthsDraft.value.length,
       columns: shelfWidthsDraft.value.map((shelfWidthMm, index) => ({ index, shelfWidthMm })),
     };
 
-    if (selected.value.columnDesigns.length > 0) {
+    if (selected.value.columnDesigns.some((design) => design.levelsMm.length > 0)) {
       pendingColumnPlan.value = columnPlan;
       showResetConfirm.value = true;
       return;
@@ -258,11 +214,26 @@ export function useCadEditor({ cad, catalog, nextOptions, broadcastCollabOperati
     await applyColumnPlan(columnPlan);
   }
 
-  /** Adjusts the column-count draft, waits for the width-array resize, then auto-saves. */
-  async function onColumnCountChange(value: number): Promise<void> {
-    syncDraftLengths(value);
-    await nextTick();
+  /** Changes the number of columns; a new column starts as wide as the last one. */
+  async function changeColumnCount(count: number): Promise<void> {
+    const safeCount = Math.max(1, Math.min(MAX_COLUMNS, count));
+    const widths = shelfWidthsDraft.value;
+    const newWidth = widths[widths.length - 1] ?? availableShelfWidths.value[0] ?? 800;
+    shelfWidthsDraft.value = Array.from({ length: safeCount }, (_, index) => widths[index] ?? newWidth);
     await saveColumnPlan();
+  }
+
+  async function changeShelfWidth(columnIndex: number, widthMm: number): Promise<void> {
+    shelfWidthsDraft.value = shelfWidthsDraft.value.map((width, index) => (index === columnIndex ? widthMm : width));
+    await saveColumnPlan();
+  }
+
+  /** Accepts the proposed columns as they are. Returns false when no plan could be saved. */
+  async function ensureColumnPlan(): Promise<boolean> {
+    if (!selected.value?.columnPlan) {
+      await saveColumnPlan();
+    }
+    return !!selected.value?.columnPlan;
   }
 
   /** Explicit "reset configuration" button: clears columns/design, keeps the category. */
@@ -340,18 +311,16 @@ export function useCadEditor({ cad, catalog, nextOptions, broadcastCollabOperati
   }
 
   return {
-    categoryDraft,
-    depthDraft,
-    columnCountDraft,
     shelfWidthsDraft,
     terminalHeightBySpine,
     showResetConfirm,
     showResetFinalConfirm,
     showResetConfigConfirm,
-    submitCategory,
-    submitDepth,
-    onColumnCountChange,
-    saveColumnPlan,
+    saveCategory,
+    saveDepth,
+    changeColumnCount,
+    changeShelfWidth,
+    ensureColumnPlan,
     saveTerminalSelection,
     addShelf,
     removeShelf,

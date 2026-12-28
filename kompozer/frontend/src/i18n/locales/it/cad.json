@@ -1,15 +1,22 @@
 {
   "header": {
-    "title": "Configuratore CAD",
-    "subtitle": "Workspace di design con schema grafico indipendente",
-    "refreshDetail": "Aggiorna dettaglio",
-    "loadingDetail": "Caricamento dettaglio..."
+    "refreshDetail": "Ricarica configurazione",
+    "loadingDetail": "Caricamento configurazione..."
+  },
+  "status": {
+    "DRAFT": "Bozza",
+    "CATEGORY_SELECTED": "In preparazione",
+    "COLUMNS_DEFINED": "Colonne definite",
+    "DESIGN_IN_PROGRESS": "In progettazione",
+    "READY_FOR_FINALIZE": "Pronta da finalizzare",
+    "FINALIZED": "Finalizzata"
+  },
+  "panel": {
+    "title": "Passi della configurazione"
   },
   "collab": {
-    "sessionLabel": "Sessione",
     "start": "Collabora",
     "starting": "Avvio...",
-    "codePrefix": "Codice:",
     "endSession": "Termina sessione",
     "statusSelectOrCreate": "Seleziona o crea una configurazione",
     "statusActive": "Collaborazione attiva · {count} partecipanti · Codice: {code}",
@@ -21,7 +28,8 @@
       "shareInstruction": "Condividi questo codice con chi vuoi far partecipare:",
       "note": "Sia utenti registrati che ospiti possono usarlo. La sessione termina quando esci dalla configurazione.",
       "copyCode": "Copia codice"
-    }
+    },
+    "participants": "{count} in sessione"
   },
   "create": {
     "title": "Crea nuova configurazione",
@@ -36,79 +44,77 @@
     "joinButton": "Entra con codice"
   },
   "steps": {
-    "category": "Categoria",
+    "category": "Linea",
+    "depth": "Profondità",
     "columns": "Colonne",
-    "design": "Design",
-    "finalize": "Finalizza"
+    "levels": "Ripiani",
+    "terminals": "Terminali"
   },
-  "meta": {
-    "configuration": "Configurazione",
-    "status": "Stato",
-    "lastUpdate": "Ultimo update"
-  },
-  "categoryStep": {
-    "title": "Step 1 - Categoria",
-    "label": "Categoria",
-    "placeholder": "Seleziona categoria",
-    "saving": "Salvataggio..."
+  "summary": {
+    "columns": "{n} colonna | {n} colonne",
+    "shelves": "{n} ripiano | {n} ripiani"
   },
   "depthStep": {
-    "title": "Profondità",
     "label": "Profondità ripiani",
-    "placeholder": "Seleziona profondità",
-    "hint": "Filtra le misure disponibili nei passi successivi. Cambiandola dopo aver definito colonne o livelli, la configurazione viene resettata.",
-    "saving": "Salvataggio..."
+    "hint": "Cambiarla dopo aver definito colonne o ripiani azzera i passi successivi."
   },
   "columnsStep": {
-    "title": "Step 2 - Piano colonne",
-    "countLabel": "Numero colonne (1-8)",
+    "countLabel": "Numero di colonne",
+    "add": "Aggiungi colonna",
+    "remove": "Togli colonna",
+    "chooseColumn": "Scegli colonna",
+    "widthLabel": "Larghezza colonna {n}",
     "loadingWidths": "Caricamento larghezze da catalogo...",
-    "noShelvesAvailable": "Nessun ripiano disponibile per la categoria selezionata.",
+    "noShelvesAvailable": "Nessun ripiano disponibile per la linea scelta.",
     "columnLabel": "Colonna {n}",
-    "saving": "Salvataggio..."
+    "continue": "Continua con i ripiani"
   },
   "designStep": {
-    "title": "Step 3 - Costruzione livelli (+ / -)",
-    "fixedThickness": "Spessore ripiano fisso: {cm}",
     "columnLabel": "Colonna {n}",
-    "currentLevels": "Livelli correnti: {levels}",
-    "none": "nessuno",
-    "firstLevelHint": "Primo livello: scegli un {type} o un ponte verso le colonne adiacenti",
-    "nextLevelHint": "Livello successivo: scegli un {type} o un ponte",
-    "bridgeHint": "Puoi creare un <strong>ponte</strong>: unire questa colonna alle adiacenti scavalcando un gap più alto dei montanti singoli.",
-    "pieceHeightLabel": "Altezza pezzo da aggiungere",
-    "selectHeightAriaLabel": "Seleziona altezza da aggiungere per colonna {n}",
+    "currentLevels": "Altezze dei ripiani da terra",
+    "firstLevelLabel": "Primo ripiano: altezza da terra ({type})",
+    "nextLevelLabel": "Prossimo ripiano: spazio sopra l'ultimo ({type})",
+    "selectHeightAriaLabel": "Altezza da aggiungere alla colonna {n}",
+    "bridgeHint": "Le altezze «ponte» si appoggiano ai montanti delle colonne accanto.",
     "bridgeSuffix": " · ponte",
     "stackedSuffix": " · più montanti",
-    "noOptionsAvailable": "Nessuna opzione disponibile per questa colonna con i vincoli attuali.",
-    "addLevel": "+ Livello",
-    "addLevelAriaLabel": "Aggiungi livello alla colonna {n}",
-    "removeLast": "- Ultimo",
-    "removeLastAriaLabel": "Rimuovi ultimo livello dalla colonna {n}"
+    "noOptionsAvailable": "Nessuna altezza disponibile sopra l'ultimo ripiano.",
+    "fillNeighbourFirst": "Qui non c'è ancora un'altezza compatibile. Completa prima la colonna {n}, con lo stesso piedino della colonna già fatta: poi qui potrai creare un ponte.",
+    "incompatibleNeighbour": "Nessuna altezza compatibile con le colonne accanto. Prova un piedino più alto nella colonna vicina.",
+    "addLevel": "Aggiungi ripiano",
+    "addLevelAriaLabel": "Aggiungi ripiano alla colonna {n}",
+    "removeLast": "Togli ultimo",
+    "removeLastAriaLabel": "Togli l'ultimo ripiano dalla colonna {n}",
+    "role": {
+      "BORDO": "Bordo",
+      "INTERMEDIO": "Intermedio"
+    }
   },
   "terminalStep": {
-    "title": "Terminali",
-    "hint": "Scegli l'altezza del terminale per ogni spina (colonna esterna o giunzione tra colonne adiacenti). Salvataggio automatico.",
-    "noHeightsAvailable": "Nessun terminale disponibile a catalogo per questa categoria.",
-    "outerLabel": "Terminale colonna {n}",
-    "innerLabel": "Terminale tra colonna {left} e {right}",
-    "selectAriaLabel": "Seleziona altezza terminale per la spina {spine}"
+    "noHeightsAvailable": "Nessun terminale disponibile a catalogo per questa linea.",
+    "chooseSpine": "Scegli montante",
+    "leftLabel": "Terminale del lato sinistro",
+    "rightLabel": "Terminale del lato destro",
+    "innerLabel": "Terminale tra colonna {left} e {right}"
   },
   "finalizeStep": {
-    "title": "Step 4 - Finalizzazione",
     "finalizing": "Finalizzazione...",
-    "finalizeButton": "Finalizza e invia al carrello",
-    "hint": "Finalizzazione disponibile solo in READY_FOR_FINALIZE."
+    "finalizeButton": "Aggiungi al carrello",
+    "goToCart": "Vai al carrello",
+    "emptyHint": "Aggiungi almeno un ripiano.",
+    "gapHint": "La colonna {columns} è vuota tra due colonne piene: aggiungi almeno un ripiano. | Le colonne {columns} sono vuote tra colonne piene: aggiungi almeno un ripiano in ognuna.",
+    "incompleteHint": "A catalogo mancano componenti per questa struttura."
   },
   "schema": {
-    "title": "Schema grafico",
-    "subtitle": "Vista laterale in scala reale della struttura corrente",
-    "zoomOut": "Riduci zoom",
-    "zoomIn": "Aumenta zoom",
-    "zoomReset": "Ripristina zoom 100%",
-    "zoomFit": "Adatta"
+    "title": "Disegno del mobile",
+    "zoomOut": "Riduci",
+    "zoomIn": "Ingrandisci",
+    "zoomFit": "Adatta allo schermo",
+    "emptyCategory": "Scegli una linea per iniziare",
+    "emptyDepth": "Scegli la profondità per vedere le colonne"
   },
   "bom": {
+    "open": "Vedi componenti",
     "title": "Distinta componenti",
     "subtitle": "Anteprima aggiornata in tempo reale dal backend",
     "empty": "Nessun componente disponibile: completa i passaggi di design.",
@@ -150,13 +156,9 @@
     "loadListError": "Errore caricamento configurazioni",
     "loadDetailError": "Errore caricamento dettaglio configurazione",
     "createError": "Errore creazione configurazione",
-    "categoryUpdated": "Categoria aggiornata",
     "categoryUpdateError": "Errore aggiornamento categoria",
-    "depthUpdated": "Profondità aggiornata",
     "depthUpdateError": "Errore aggiornamento profondità",
-    "columnPlanUpdated": "Piano colonne aggiornato",
     "columnPlanUpdateError": "Errore aggiornamento piano colonne",
-    "designUpdated": "Design colonne aggiornato",
     "designUpdateError": "Errore aggiornamento design",
     "nextOptionsError": "Errore recupero opzioni disponibili",
     "columnNotFound": "Colonna {n} non trovata",

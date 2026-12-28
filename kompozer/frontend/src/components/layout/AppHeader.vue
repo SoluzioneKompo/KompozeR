@@ -258,10 +258,15 @@ async function logout(): Promise<void> {
 }
 
 @media (max-width: 900px) {
-  .app-header {
-    height: auto;
+  .app-header__nav {
+    min-width: 0;
+    overflow-x: auto;
+    white-space: nowrap;
   }
+}
 
+/* Two rows, except on landscape phones; --header-height follows in tokens.css. */
+@media (max-width: 900px) and (min-height: 561px) {
   .app-header__inner {
     flex-wrap: wrap;
     padding: var(--space-2) var(--space-4);
@@ -270,8 +275,6 @@ async function logout(): Promise<void> {
   .app-header__nav {
     order: 3;
     flex: 0 0 100%;
-    overflow-x: auto;
-    white-space: nowrap;
     padding-bottom: 2px;
   }
 }
