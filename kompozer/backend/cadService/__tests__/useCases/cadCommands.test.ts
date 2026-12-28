@@ -741,4 +741,51 @@ describe('CAD command use cases', () => {
 
     expect(calls).toEqual([['TONDO', 200]]);
   });
+
+  describe('empty columns', () => {
+    const threeColumns = {
+      columnCount: 3,
+      columns: [0, 1, 2].map((index) => ({ index, shelfWidthMm: 800 })),
+    };
+    const design = (columnIndex: number, levelsMm: number[]) => ({ columnIndex, levelsMm, shelfThicknessMm: 20 });
+
+    async function updateDesign(columnDesigns: ReturnType<typeof design>[]) {
+      const repo = new FakeConfigurationRepository();
+      repo.seed(buildConfiguration({ status: 'COLUMNS_DEFINED', category: 'TONDO', columnPlan: threeColumns }));
+      const useCase = new UpdateDesign(repo, new FakeCatalogRulesProvider());
+      return useCase.execute({ id: 'cfg_test', ownerId: 'usr_1', columnDesigns });
+    }
+
+    it('UpdateDesign saves a design with an empty middle column but does not make it finalizable', async () => {
+      const result = await updateDesign([design(0, [120]), design(1, []), design(2, [120])]);
+      expect(result.status).toBe('DESIGN_IN_PROGRESS');
+      expect(result.bom!.length).toBeGreaterThan(0);
+    });
+
+    it('UpdateDesign accepts empty columns at the end', async () => {
+      const result = await updateDesign([design(0, [120, 440]), design(1, []), design(2, [])]);
+      expect(result.status).toBe('READY_FOR_FINALIZE');
+    });
+
+    it('FinalizeConfiguration rejects an empty middle column and leaves the cart untouched', async () => {
+      const repo = new FakeConfigurationRepository();
+      const cart = new FakeCartServiceClient();
+      repo.seed(
+        buildConfiguration({
+          status: 'READY_FOR_FINALIZE',
+          category: 'TONDO',
+          columnPlan: threeColumns,
+          columnDesigns: [design(0, [120]), design(2, [120])],
+          components: [
+            { sku: 'RIP-800', name: 'Ripiano 800', quantity: 2, unitPriceCents: 3490, componentType: 'RIPIANO' },
+          ],
+        }),
+      );
+
+      await expect(
+        new FinalizeConfiguration(repo, cart).execute({ id: 'cfg_test', ownerId: 'usr_1' }),
+      ).rejects.toMatchObject({ code: 'VALIDATION_ERROR' });
+      expect(cart.calls).toHaveLength(0);
+    });
+  });
 });

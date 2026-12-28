@@ -55,7 +55,6 @@ const {
   joinLoading,
   collabMode,
   collabSessionCode,
-  collabOwnerDisconnected,
   collabStatusLabel,
   isCollabOwner,
   showCollabModal,
@@ -64,7 +63,6 @@ const {
   joinByCode,
   endCollabSession,
   copySessionCode,
-  resetCollabState,
   broadcastCollabOperation,
 } = useCadCollab({ selected, reloadSelected, refreshAllNextOptions });
 
@@ -150,11 +148,9 @@ onMounted(() => {
       :status-label="collabStatusLabel"
       :session-code="collabSessionCode"
       :is-owner="isCollabOwner"
-      :owner-disconnected="collabOwnerDisconnected"
       :start-loading="startCollabLoading"
       @start="startCollabSession"
       @end="endCollabSession"
-      @leave="resetCollabState"
       @show-code="showCollabModal = true"
     />
 

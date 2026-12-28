@@ -7,10 +7,9 @@ defineProps<{
   statusLabel: string;
   sessionCode: string;
   isOwner: boolean;
-  ownerDisconnected: boolean;
   startLoading: boolean;
 }>();
-const emit = defineEmits<{ start: []; end: []; leave: []; 'show-code': [] }>();
+const emit = defineEmits<{ start: []; end: []; 'show-code': [] }>();
 
 const { t } = useI18n();
 </script>
@@ -33,7 +32,7 @@ const { t } = useI18n();
         </button>
       </template>
       <!-- Shared: show code + stop -->
-      <template v-if="mode === 'shared' && !ownerDisconnected">
+      <template v-if="mode === 'shared'">
         <button class="btn btn--light btn--small" @click="emit('show-code')">
           {{ t('cad.collab.codePrefix') }} <strong>{{ sessionCode }}</strong>
         </button>
@@ -44,11 +43,6 @@ const { t } = useI18n();
         >
           {{ t('cad.collab.endSession') }}
         </button>
-      </template>
-      <!-- Owner disconnected -->
-      <template v-if="ownerDisconnected">
-        <span class="muted mini">{{ t('cad.collab.endedWarning') }}</span>
-        <button class="btn btn--light btn--small" @click="emit('leave')">{{ t('cad.collab.backToSolitary') }}</button>
       </template>
     </div>
   </section>

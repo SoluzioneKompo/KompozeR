@@ -153,6 +153,8 @@ export class CollabSocketHub {
         }
 
         try {
+          // Read before leaving: the owner's leave destroys the session.
+          const endsSession = this.collabSessionService.isOwner(sessionCode, userId);
           await this.collabSessionService.leaveSession({
             sessionCode,
             configurationId,
@@ -162,11 +164,15 @@ export class CollabSocketHub {
           socket.leave(roomOf(sessionCode));
           joinedSessions.delete(sessionCode);
 
-          socket.to(roomOf(sessionCode)).emit('cad:collab:presence', {
-            event: 'left',
-            userId,
-            sessionCode,
-          });
+          if (endsSession) {
+            this.kickParticipants(sessionCode, configurationId);
+          } else {
+            socket.to(roomOf(sessionCode)).emit('cad:collab:presence', {
+              event: 'left',
+              userId,
+              sessionCode,
+            });
+          }
 
           ack?.({ ok: true, data: { sessionCode, left: true } });
         } catch (error) {
@@ -263,10 +269,7 @@ export class CollabSocketHub {
         for (const [sessionCode, configurationId] of joinedSessions.entries()) {
           if (this.collabSessionService.isOwner(sessionCode, userId)) {
             // Owner disconnected: notify remaining participants and destroy session.
-            this.io.to(roomOf(sessionCode)).emit('cad:collab:owner-disconnected', {
-              sessionCode,
-              configurationId,
-            });
+            this.kickParticipants(sessionCode, configurationId);
             this.collabSessionService.destroySession(sessionCode);
           } else {
             // Participant left: silent cleanup, no await needed.
@@ -287,6 +290,12 @@ export class CollabSocketHub {
         }
       });
     });
+  }
+
+  /** Tells everyone still in the room that the owner ended the session, then empties the room. */
+  private kickParticipants(sessionCode: string, configurationId: string): void {
+    this.io.to(roomOf(sessionCode)).emit('cad:collab:owner-disconnected', { sessionCode, configurationId });
+    this.io.in(roomOf(sessionCode)).socketsLeave(roomOf(sessionCode));
   }
 
   /**

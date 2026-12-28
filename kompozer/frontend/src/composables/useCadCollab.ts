@@ -36,7 +36,6 @@ export function useCadCollab({ selected, reloadSelected, refreshAllNextOptions }
   const collabParticipants = ref<string[]>([]);
   const collabConnected = ref(false);
   const collabOwnerId = ref('');
-  const collabOwnerDisconnected = ref(false);
   const showCollabModal = ref(false);
   const startCollabLoading = ref(false);
 
@@ -90,7 +89,6 @@ export function useCadCollab({ selected, reloadSelected, refreshAllNextOptions }
     collabParticipants.value = [];
     collabConnected.value = false;
     collabOwnerId.value = '';
-    collabOwnerDisconnected.value = false;
     showCollabModal.value = false;
   }
 
@@ -116,7 +114,6 @@ export function useCadCollab({ selected, reloadSelected, refreshAllNextOptions }
       collabOwnerId.value = data.ownerId;
       collabLamport.value = data.lamport;
       collabMode.value = 'shared';
-      collabOwnerDisconnected.value = false;
 
       cadCollabSocket.connect();
       await cadCollabSocket.joinSession(data.sessionCode);
@@ -159,7 +156,6 @@ export function useCadCollab({ selected, reloadSelected, refreshAllNextOptions }
       collabOwnerId.value = data.ownerId;
       collabLamport.value = data.lamport;
       collabMode.value = 'shared';
-      collabOwnerDisconnected.value = false;
 
       cadCollabSocket.connect();
       await cadCollabSocket.joinSession(data.sessionCode);
@@ -183,6 +179,20 @@ export function useCadCollab({ selected, reloadSelected, refreshAllNextOptions }
       notifications.addToast('success', t('cad.toasts.codeCopied', { code: collabSessionCode.value }));
     } catch {
       notifications.addToast('error', t('cad.toasts.copyFailed'));
+    }
+  }
+
+  /**
+   * The owner ended the session: the server has already revoked access, so a
+   * participant goes back to the start page. The owner's own other tabs keep
+   * the configuration open.
+   */
+  function kickFromSession(): void {
+    const isParticipant = !isCollabOwner.value;
+    resetCollabState();
+    if (isParticipant) {
+      selected.value = null;
+      notifications.addToast('warning', t('cad.toasts.ownerLeft'));
     }
   }
 
@@ -277,9 +287,7 @@ export function useCadCollab({ selected, reloadSelected, refreshAllNextOptions }
 
     removeCollabOwnerDisconnectedListener = cadCollabSocket.onOwnerDisconnected((payload) => {
       if (payload.sessionCode !== collabSessionCode.value) return;
-      collabOwnerDisconnected.value = true;
-      collabConnected.value = false;
-      notifications.addToast('error', t('cad.toasts.ownerLeft'));
+      kickFromSession();
     });
   });
 
@@ -322,9 +330,6 @@ export function useCadCollab({ selected, reloadSelected, refreshAllNextOptions }
     if (!selected.value) {
       return t('cad.collab.statusSelectOrCreate');
     }
-    if (collabOwnerDisconnected.value) {
-      return t('cad.collab.statusOwnerLeftEnded');
-    }
     if (collabMode.value === 'shared') {
       return collabConnected.value
         ? t('cad.collab.statusActive', { count: collabParticipants.value.length, code: collabSessionCode.value })
@@ -342,7 +347,6 @@ export function useCadCollab({ selected, reloadSelected, refreshAllNextOptions }
     joinLoading,
     collabMode,
     collabSessionCode,
-    collabOwnerDisconnected,
     collabStatusLabel,
     isCollabOwner,
     showCollabModal,
@@ -351,7 +355,6 @@ export function useCadCollab({ selected, reloadSelected, refreshAllNextOptions }
     joinByCode,
     endCollabSession,
     copySessionCode,
-    resetCollabState,
     broadcastCollabOperation,
   };
 }
