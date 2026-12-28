@@ -17,6 +17,7 @@ import {
   SHELF_THICKNESS_MM,
   validateColumnDesigns,
 } from '../../domain/services/SpineModel';
+import { findGapColumnIndexes } from '../../domain/services/ColumnContinuity';
 import { resolveShelfRoles } from '../../domain/services/ShelfRoleResolver';
 import { assertStep4LogicImplemented } from '../../domain/services/Step4LogicResolver';
 import { canAccessConfiguration } from '../access';
@@ -46,7 +47,7 @@ export class UpdateDesign {
    * Status transitions:
    * - no designs -> `COLUMNS_DEFINED`
    * - designs present -> `DESIGN_IN_PROGRESS`
-   * - designs present + BOM derived -> `READY_FOR_FINALIZE`
+   * - designs present + BOM derived + no empty column in the middle -> `READY_FOR_FINALIZE`
    */
   async execute(input: UpdateDesignInput): Promise<ConfigurationDto> {
     if (!input.id?.trim()) {
@@ -200,7 +201,11 @@ export class UpdateDesign {
       }
 
       if (updated.components.length > 0) {
-        updated.status = 'READY_FOR_FINALIZE';
+        // A gap is a legitimate intermediate state (a bridge column is filled last),
+        // so it is accepted here but keeps the configuration from being finalized.
+        if (findGapColumnIndexes(updated.columnPlan, normalizedDesigns).length === 0) {
+          updated.status = 'READY_FOR_FINALIZE';
+        }
 
         // Persist the resolved terminal height for every non-empty spine, not just
         // the ones the user explicitly picked — otherwise a spine left on the

@@ -116,6 +116,18 @@ describe('ExcelJsCatalogCodec.parse — XLSX', () => {
     expect(rows[0].values.price).toBe(3);
   });
 
+  it('ignora le righe vuote formattate fino in fondo al foglio', async () => {
+    const workbook = new ExcelJS.Workbook();
+    const sheet = workbook.addWorksheet('Foglio1');
+    sheet.addRow(HEADER.split(';'));
+    sheet.getRow(3).values = ['KUBE', 'PIEDINO', 'Piedino', '-', 5, true, 0, 40, 200, ''];
+    sheet.getRow(1_048_576).height = 12.8;
+
+    const rows = await codec.parse(Buffer.from(await workbook.xlsx.writeBuffer()), 'xlsx');
+
+    expect(rows.map((row) => row.rowNumber)).toEqual([3]);
+  });
+
   it('400 su file che non è un xlsx', async () => {
     await expect(codec.parse(csv('non sono un xlsx'), 'xlsx')).rejects.toBeInstanceOf(InvalidFileError);
   });

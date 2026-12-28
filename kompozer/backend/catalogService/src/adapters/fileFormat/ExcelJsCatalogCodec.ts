@@ -200,11 +200,13 @@ async function parseXlsxFile(file: Buffer): Promise<RawCatalogRow[]> {
   const mapping = mapHeaders(headers);
 
   const rows: RawCatalogRow[] = [];
-  for (let r = 2; r <= sheet.rowCount; r += 1) {
-    const row = sheet.getRow(r);
+  // Only rows holding values: spreadsheets often carry one formatted empty row at
+  // the very bottom (1048576), and visiting every row up to it exhausts the heap.
+  sheet.eachRow((row, rowNumber) => {
+    if (rowNumber === 1) return;
     const cells = mapping.map((_, index) => cellToValue(row.getCell(index + 1).value));
-    rows.push(toRawRow(r, cells, mapping));
-  }
+    rows.push(toRawRow(rowNumber, cells, mapping));
+  });
   return rows;
 }
 

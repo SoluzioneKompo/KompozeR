@@ -4,6 +4,7 @@ import {
   ResourceNotFoundError,
   ValidationError,
 } from '../../domain/entities/errors';
+import { findGapColumnIndexes } from '../../domain/services/ColumnContinuity';
 import { CartServiceClient } from '../../domain/ports/CartServiceClient';
 import { ConfigurationRepository } from '../../domain/ports/ConfigurationRepository';
 import { NotificationSubscriptionClient } from '../../domain/ports/NotificationSubscriptionClient';
@@ -44,6 +45,13 @@ export class FinalizeConfiguration {
 
     if (configuration.columnDesigns.length === 0) {
       throw new ValidationError('Configuration design is required before finalize');
+    }
+
+    const gaps = findGapColumnIndexes(configuration.columnPlan, configuration.columnDesigns);
+    if (gaps.length > 0) {
+      throw new ValidationError(
+        `Columns ${gaps.map((index) => index + 1).join(', ')} are empty between filled columns: the unit would not be connected`,
+      );
     }
 
     // BOM is already persisted in configuration.components

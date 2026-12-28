@@ -13,7 +13,7 @@ import { cadService } from '@/services/cadService';
 import { computeAssemblyGeometry, type AssemblyPiece } from '@/utils/cadAssembly';
 import { formatCurrencyFromCents } from '@/i18n/format';
 import { i18n } from '@/i18n';
-import type { Category, ColumnDesign, ColumnPlan, TerminalSelection } from '@/types/cad';
+import type { BomItem, Category, ColumnDesign, ColumnPlan, TerminalSelection } from '@/types/cad';
 import type { Order } from '@/types/order';
 
 /** Short sigla printed next to a QUADRO shelf: N(ormale) / B(ordo) / I(ntermedio). */
@@ -114,6 +114,14 @@ async function loadLegendImage(): Promise<{ dataUrl: string; widthMm: number; he
   }
 }
 
+/** Heights of the uprights in the order, read from their SKU: the catalog may have changed since. */
+function uprightHeightsFromBom(bom: BomItem[]): number[] {
+  return bom
+    .filter((item) => item.componentType === 'MONTANTE')
+    .map((item) => Number(/-(\d+)$/.exec(item.sku)?.[1]))
+    .filter((heightMm) => heightMm > 0);
+}
+
 async function drawSchemaPage(
   doc: jsPDF,
   title: string,
@@ -121,8 +129,16 @@ async function drawSchemaPage(
   columnDesigns: ColumnDesign[],
   terminalSelections: TerminalSelection[],
   category: Category | null,
+  bom: BomItem[],
 ): Promise<void> {
-  const geometry = computeAssemblyGeometry(columnPlan, columnDesigns, terminalSelections);
+  const geometry = computeAssemblyGeometry(
+    category,
+    columnPlan,
+    columnDesigns,
+    terminalSelections,
+    null,
+    uprightHeightsFromBom(bom),
+  );
 
   drawSectionTitle(doc, title || 'Configuration', MARGIN_MM, MARGIN_MM, 16);
 
@@ -144,14 +160,20 @@ async function drawSchemaPage(
 
     doc.setFillColor(r, g, b);
     doc.rect(x, y, w, h, 'F');
+    if (piece.isStacked) {
+      // Joint with the upright below.
+      doc.setDrawColor(255, 255, 255);
+      doc.setLineWidth(0.3);
+      doc.line(x, y + h, x + w, y + h);
+    }
 
     doc.setFontSize(7);
     doc.setTextColor(0, 0, 0);
     if (piece.kind === 'shelf') {
-      // Width of this shelf (piece.widthMm already equals the column's shelf width).
+      // Real length of this shelf.
       // QUADRO only: append the shelf role sigla (N/B/I) — legend explains it.
       const roleSuffix = category === 'QUADRO' && piece.role ? ` · ${SHELF_ROLE_LETTER[piece.role]}` : '';
-      doc.text(`L = ${formatCm(piece.widthMm)}${roleSuffix}`, x + w / 2, y - 1, { align: 'center' });
+      doc.text(`L = ${formatCm(piece.lengthMm ?? piece.widthMm)}${roleSuffix}`, x + w / 2, y - 1, { align: 'center' });
     } else {
       // Measurement of this foot/upright/terminal segment, next to the piece.
       doc.text(formatCm(piece.topMm - piece.bottomMm), x + w + 0.8, y + h / 2, { baseline: 'middle' });
@@ -257,6 +279,7 @@ export async function printOrder(order: Order): Promise<void> {
       config.columnDesigns,
       config.terminalSelections,
       config.category,
+      config.bom ?? [],
     );
     hasSchemaPage = true;
   }
