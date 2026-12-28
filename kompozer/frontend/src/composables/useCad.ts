@@ -12,10 +12,9 @@ import type {
 } from '@/types/cad';
 import { ApiError } from '@/types/api';
 import { i18n } from '@/i18n';
+import { SHELF_THICKNESS_MM } from '@/utils/cadAssembly';
 
 const t = i18n.global.t;
-
-const SHELF_THICKNESS_MM = 20;
 
 export function useCad() {
   const notifications = useNotificationStore();
