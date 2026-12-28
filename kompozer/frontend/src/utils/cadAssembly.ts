@@ -11,6 +11,7 @@
  * physical assembly.
  */
 import type { Category, ColumnDesign, ColumnPlan, TerminalSelection } from '@/types/cad';
+import { splitIntoUprights } from '@/utils/uprightStack';
 import { resolveShelfRoles, type ShelfRole } from '@/utils/shelfRoleResolver';
 
 export const SHELF_THICKNESS_MM = 20;
@@ -30,7 +31,7 @@ export interface JointSpec {
 export const JOINTS: Record<Category, JointSpec> = {
   TONDO: { postWidthMm: 30, overlapMm: 30 },
   QUADRO: { postWidthMm: 30, overlapMm: 30 },
-  KUBE: { postWidthMm: 18, overlapMm: 36 },
+  KUBE: { postWidthMm: 18, overlapMm: 18 },
 };
 
 export type AssemblyPieceKind = 'foot' | 'upright' | 'terminal' | 'shelf';
@@ -45,7 +46,11 @@ export interface AssemblyPiece {
   role?: ShelfRole;
   /** Only set for 'shelf' pieces: real length, also when drawn trimmed against a neighbour at the same level. */
   lengthMm?: number;
+  /** Only set for 'upright' pieces: stands directly on another upright, with no shelf in between (KUBE). */
+  isStacked?: boolean;
 }
+
+type PostSegment = Pick<AssemblyPiece, 'kind' | 'bottomMm' | 'topMm' | 'isStacked'>;
 
 export interface AssemblyGeometry {
   totalWidthMm: number;
@@ -68,18 +73,20 @@ function resolveAdjacentPositions(spineIndex: number, columnCount: number): numb
 function buildPostSegments(
   levelsMm: number[],
   terminalHeightMm: number | null,
-): Array<{ kind: AssemblyPieceKind; bottomMm: number; topMm: number }> {
+  stackableHeightsMm: readonly number[],
+): PostSegment[] {
   if (levelsMm.length === 0) return [];
 
-  const segments: Array<{ kind: AssemblyPieceKind; bottomMm: number; topMm: number }> = [
+  const segments: PostSegment[] = [
     { kind: 'foot', bottomMm: 0, topMm: levelsMm[0] },
   ];
 
   for (let i = 1; i < levelsMm.length; i += 1) {
-    segments.push({
-      kind: 'upright',
-      bottomMm: levelsMm[i - 1] + SHELF_THICKNESS_MM,
-      topMm: levelsMm[i],
+    let bottomMm = levelsMm[i - 1] + SHELF_THICKNESS_MM;
+    const gapMm = levelsMm[i] - bottomMm;
+    (splitIntoUprights(gapMm, stackableHeightsMm) ?? [gapMm]).forEach((heightMm, position) => {
+      segments.push({ kind: 'upright', bottomMm, topMm: bottomMm + heightMm, isStacked: position > 0 });
+      bottomMm += heightMm;
     });
   }
 
@@ -100,6 +107,8 @@ export function computeAssemblyGeometry(
   terminalSelections: TerminalSelection[] | undefined = [],
   /** Height (mm) drawn for a spine with no persisted selection — the smallest TERMINALE actually in the catalog for this category, or null if none exists. */
   fallbackTerminalHeightMm: number | null = null,
+  /** Upright heights (mm) available: KUBE stacks them to fill taller gaps, and each one is a piece of its own. */
+  uprightHeightsMm: readonly number[] = [],
 ): AssemblyGeometry {
   const { postWidthMm, overlapMm } = JOINTS[category ?? 'TONDO'];
   const terminalHeightBySpineIndex = new Map(
@@ -141,10 +150,10 @@ export function computeAssemblyGeometry(
       (a, b) => a - b,
     );
     const terminalHeightMm = terminalHeightBySpineIndex.get(spineIndex) ?? fallbackTerminalHeightMm;
-    const segments = buildPostSegments(merged, terminalHeightMm);
+    const segments = buildPostSegments(merged, terminalHeightMm, category === 'KUBE' ? uprightHeightsMm : []);
     const xLeft = spineLeftX[spineIndex];
     for (const segment of segments) {
-      pieces.push({ kind: segment.kind, xMm: xLeft, widthMm: postWidthMm, bottomMm: segment.bottomMm, topMm: segment.topMm });
+      pieces.push({ ...segment, xMm: xLeft, widthMm: postWidthMm });
       totalHeightMm = Math.max(totalHeightMm, segment.topMm);
     }
   }

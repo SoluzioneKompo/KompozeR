@@ -62,6 +62,7 @@ interface SceneLabel {
 
 const WALL_COLOR = '#f1eeea';
 const FLOOR_COLOR = '#d9d3cb';
+const JOINT_COLOR = '#6b4a28';
 const HIGHLIGHT_COLOR = '#8a6d4f';
 /** Large enough for its edges to stay out of sight at any angle. */
 const ROOM_SIZE = 600;
@@ -98,6 +99,7 @@ export class CadScene {
   private readonly shelfMaterial = new MeshStandardMaterial({ map: this.woodTexture, roughness: 0.72 });
   private readonly postMaterial = new MeshStandardMaterial({ map: this.woodTexture, color: '#f3e3cb', roughness: 0.72 });
   private readonly outlineMaterial = new LineDashedMaterial({ color: HIGHLIGHT_COLOR, dashSize: 0.02, gapSize: 0.018, transparent: true, opacity: 0.6 });
+  private readonly jointMaterial = new LineBasicMaterial({ color: JOINT_COLOR, transparent: true, opacity: 0.75 });
   private readonly highlightMaterial = new MeshBasicMaterial({ color: HIGHLIGHT_COLOR, transparent: true, opacity: 0.12, depthWrite: false });
   private readonly highlightEdgeMaterial = new LineBasicMaterial({ color: HIGHLIGHT_COLOR, transparent: true, opacity: 0.5 });
   private readonly reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -206,7 +208,7 @@ export class CadScene {
     this.canvas.removeEventListener('webglcontextrestored', this.handleContextRestored);
     this.controls.dispose();
     this.clearGroup(this.scene);
-    for (const material of [this.shelfMaterial, this.postMaterial, this.outlineMaterial, this.highlightMaterial, this.highlightEdgeMaterial]) {
+    for (const material of [this.shelfMaterial, this.postMaterial, this.outlineMaterial, this.jointMaterial, this.highlightMaterial, this.highlightEdgeMaterial]) {
       material.dispose();
     }
     this.woodTexture.dispose();
@@ -276,6 +278,7 @@ export class CadScene {
     if (height <= 0) return;
     if (category === 'KUBE') {
       this.addPiece(createPlank(width, height, depth, seed), this.postMaterial, piece, WALL_GAP + depth / 2);
+      if (piece.isStacked) this.addJoint(piece, depth);
       return;
     }
     for (const [side, z] of [WALL_GAP + width / 2, WALL_GAP + depth - width / 2].entries()) {
@@ -284,6 +287,15 @@ export class CadScene {
         : createPlank(width, height, width, seed + side * 0.5);
       this.addPiece(geometry, this.postMaterial, piece, z);
     }
+  }
+
+  /** Thin line around the panel where an upright stands on another one. */
+  private addJoint(piece: AssemblyPiece, depth: number): void {
+    const source = new BoxGeometry(m(piece.widthMm) + 0.001, 0.0005, depth + 0.001);
+    const joint = new LineSegments(new EdgesGeometry(source), this.jointMaterial);
+    source.dispose();
+    joint.position.set(m(piece.xMm + piece.widthMm / 2), m(piece.bottomMm), WALL_GAP + depth / 2);
+    this.unitGroup.add(joint);
   }
 
   private addPiece(geometry: BufferGeometry, material: MeshStandardMaterial, piece: AssemblyPiece, z: number): void {

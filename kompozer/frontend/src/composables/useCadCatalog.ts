@@ -99,11 +99,27 @@ export function useCadCatalog(selected: Ref<ConfigurationDto | null>) {
     ),
   );
 
+  /** Catalog-available MONTANTE heights for the selected category and depth. */
+  const availableUprightHeights = computed(() =>
+    uniqueSortedNumeric(
+      categoryCatalogItems.value
+        .filter((item) => normalizedType(item) === 'MONTANTE')
+        .filter((item) => {
+          const depthMm = selected.value?.depthMm;
+          // Depth 0 means the piece fits any depth, as in the backend's catalog rules.
+          return depthMm == null || !item.dimensions?.depthMm || Number(item.dimensions.depthMm) === depthMm;
+        })
+        .map((item) => Number(item.dimensions?.heightMm))
+        .filter((value) => Number.isFinite(value) && value > 0),
+    ),
+  );
+
   return {
     catalogLoading,
     availableDepths,
     depthRequired,
     availableShelfWidths,
     availableTerminalHeights,
+    availableUprightHeights,
   };
 }

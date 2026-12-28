@@ -14,7 +14,11 @@ type Catalog = ReturnType<typeof useCadCatalog>;
 export function useCadDesignState(
   selected: Ref<ConfigurationDto | null>,
   shelfWidthsDraft: Ref<number[]>,
-  { depthRequired, availableTerminalHeights }: Pick<Catalog, 'depthRequired' | 'availableTerminalHeights'>,
+  {
+    depthRequired,
+    availableTerminalHeights,
+    availableUprightHeights,
+  }: Pick<Catalog, 'depthRequired' | 'availableTerminalHeights' | 'availableUprightHeights'>,
 ) {
   const { t } = useI18n();
 
@@ -173,6 +177,7 @@ export function useCadDesignState(
       selected.value?.columnDesigns,
       selected.value?.terminalSelections,
       availableTerminalHeights.value[0] ?? null,
+      availableUprightHeights.value,
     ),
   );
 
