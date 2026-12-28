@@ -180,6 +180,8 @@ onMounted(() => {
     <template v-else>
       <CadStage
         :assembly="assembly"
+        :category="selected.category"
+        :depth-mm="selected.depthMm"
         :active-column-index="highlightedColumn"
         :active-spine-index="highlightedSpine"
         :empty-message="t(selected.category ? 'cad.schema.emptyDepth' : 'cad.schema.emptyCategory')"

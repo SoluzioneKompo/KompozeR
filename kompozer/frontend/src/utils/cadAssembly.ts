@@ -1,5 +1,6 @@
 /**
- * Derives a realistic 2D assembly drawing (feet, uprights, terminals, shelves)
+ * Derives the front view of the assembly (feet, uprights, terminals, shelves),
+ * shared by the 3D scene, the flat drawing and the order PDF,
  * purely from already-validated client-side data (columnPlan + columnDesigns).
  *
  * No backend call needed: every segment height here was already accepted by
@@ -9,11 +10,28 @@
  * column boundaries are shared between adjacent columns, exactly like the
  * physical assembly.
  */
-import type { ColumnDesign, ColumnPlan, TerminalSelection } from '@/types/cad';
+import type { Category, ColumnDesign, ColumnPlan, TerminalSelection } from '@/types/cad';
 import { resolveShelfRoles, type ShelfRole } from '@/utils/shelfRoleResolver';
 
 export const SHELF_THICKNESS_MM = 20;
-export const POST_WIDTH_MM = 40;
+
+export interface JointSpec {
+  /** Width of a post seen from the front. */
+  postWidthMm: number;
+  /**
+   * How much two neighbouring shelves overlap on the post they share: each one
+   * after the first adds its length minus this to the total width. The post
+   * stands in the middle of the overlap.
+   */
+  overlapMm: number;
+}
+
+/** The only place to change if a line turns out to be joined differently. */
+export const JOINTS: Record<Category, JointSpec> = {
+  TONDO: { postWidthMm: 30, overlapMm: 30 },
+  QUADRO: { postWidthMm: 30, overlapMm: 30 },
+  KUBE: { postWidthMm: 18, overlapMm: 36 },
+};
 
 export type AssemblyPieceKind = 'foot' | 'upright' | 'terminal' | 'shelf';
 
@@ -25,13 +43,16 @@ export interface AssemblyPiece {
   topMm: number;
   /** Only set for 'shelf' pieces — NORMALE unless the level is shared with an adjacent column (QUADRO). */
   role?: ShelfRole;
+  /** Only set for 'shelf' pieces: real length, also when drawn trimmed against a neighbour at the same level. */
+  lengthMm?: number;
 }
 
 export interface AssemblyGeometry {
   totalWidthMm: number;
   totalHeightMm: number;
+  postWidthMm: number;
   pieces: AssemblyPiece[];
-  /** Center x (mm) and width (mm) per column, for labels below the drawing. */
+  /** Space between the two posts of each column. Center x (mm) and width (mm) per column. */
   columnLabels: Array<{ index: number; centerXMm: number; widthMm: number; shelfWidthMm: number; isEmpty: boolean }>;
   /** Left edge (mm) of each post line, columnCount + 1 entries. */
   spineLeftXMm: number[];
@@ -73,18 +94,20 @@ function buildPostSegments(
 }
 
 export function computeAssemblyGeometry(
+  category: Category | null,
   columnPlan: ColumnPlan | null | undefined,
   columnDesigns: ColumnDesign[] | undefined,
   terminalSelections: TerminalSelection[] | undefined = [],
   /** Height (mm) drawn for a spine with no persisted selection — the smallest TERMINALE actually in the catalog for this category, or null if none exists. */
   fallbackTerminalHeightMm: number | null = null,
 ): AssemblyGeometry {
+  const { postWidthMm, overlapMm } = JOINTS[category ?? 'TONDO'];
   const terminalHeightBySpineIndex = new Map(
     terminalSelections.map((selection) => [selection.spineIndex, selection.heightMm]),
   );
   const columns = columnPlan?.columns ?? [];
   if (columns.length === 0) {
-    return { totalWidthMm: 1, totalHeightMm: 1, pieces: [], columnLabels: [], spineLeftXMm: [] };
+    return { totalWidthMm: 1, totalHeightMm: 1, postWidthMm, pieces: [], columnLabels: [], spineLeftXMm: [] };
   }
 
   const sortedColumns = [...columns].sort((a, b) => a.index - b.index);
@@ -96,21 +119,18 @@ export function computeAssemblyGeometry(
     return design ? [...design.levelsMm].sort((a, b) => a - b) : [];
   });
 
-  // x layout: POST_WIDTH_MM at every one of the columnCount+1 spine positions,
-  // with each column's own shelfWidthMm slotted between its flanking posts.
-  let cursor = 0;
-  const spineLeftX: number[] = [];
-  const columnX: Array<{ left: number; right: number }> = [];
-  for (let i = 0; i <= columnCount; i += 1) {
-    spineLeftX.push(cursor);
-    cursor += POST_WIDTH_MM;
-    if (i < columnCount) {
-      const left = cursor;
-      cursor += sortedColumns[i].shelfWidthMm;
-      columnX.push({ left, right: cursor });
-    }
+  // x layout: shelves rest on their posts, and neighbours overlap on the shared one.
+  const postInsetMm = (overlapMm - postWidthMm) / 2;
+  const shelfX: Array<{ left: number; right: number }> = [];
+  for (const column of sortedColumns) {
+    const left = shelfX.length === 0 ? 0 : shelfX[shelfX.length - 1].right - overlapMm;
+    shelfX.push({ left, right: left + column.shelfWidthMm });
   }
-  const totalWidthMm = cursor;
+  const totalWidthMm = shelfX[columnCount - 1].right;
+  const spineLeftX = [
+    ...shelfX.map(({ left }) => left + postInsetMm),
+    totalWidthMm - postInsetMm - postWidthMm,
+  ];
 
   const pieces: AssemblyPiece[] = [];
   let totalHeightMm = 1;
@@ -124,7 +144,7 @@ export function computeAssemblyGeometry(
     const segments = buildPostSegments(merged, terminalHeightMm);
     const xLeft = spineLeftX[spineIndex];
     for (const segment of segments) {
-      pieces.push({ kind: segment.kind, xMm: xLeft, widthMm: POST_WIDTH_MM, bottomMm: segment.bottomMm, topMm: segment.topMm });
+      pieces.push({ kind: segment.kind, xMm: xLeft, widthMm: postWidthMm, bottomMm: segment.bottomMm, topMm: segment.topMm });
       totalHeightMm = Math.max(totalHeightMm, segment.topMm);
     }
   }
@@ -134,19 +154,31 @@ export function computeAssemblyGeometry(
   const columnLabels: AssemblyGeometry['columnLabels'] = [];
   sortedColumns.forEach((column, position) => {
     const levels = columnLevelsByPosition[position];
-    const { left, right } = columnX[position];
     for (const level of levels) {
       const role = rolesByPosition.get(position)?.get(level) ?? 'NORMALE';
-      pieces.push({ kind: 'shelf', xMm: left, widthMm: right - left, bottomMm: level, topMm: level + SHELF_THICKNESS_MM, role });
+      // Neighbours at the same level (QUADRO) meet halfway on the shared post.
+      const left = shelfX[position].left + (columnLevelsByPosition[position - 1]?.includes(level) ? overlapMm / 2 : 0);
+      const right = shelfX[position].right - (columnLevelsByPosition[position + 1]?.includes(level) ? overlapMm / 2 : 0);
+      pieces.push({
+        kind: 'shelf',
+        xMm: left,
+        widthMm: right - left,
+        bottomMm: level,
+        topMm: level + SHELF_THICKNESS_MM,
+        role,
+        lengthMm: column.shelfWidthMm,
+      });
     }
+    const innerLeft = spineLeftX[position] + postWidthMm;
+    const innerRight = spineLeftX[position + 1];
     columnLabels.push({
       index: column.index,
-      centerXMm: (left + right) / 2,
-      widthMm: right - left,
+      centerXMm: (innerLeft + innerRight) / 2,
+      widthMm: innerRight - innerLeft,
       shelfWidthMm: column.shelfWidthMm,
       isEmpty: levels.length === 0,
     });
   });
 
-  return { totalWidthMm, totalHeightMm, pieces, columnLabels, spineLeftXMm: spineLeftX };
+  return { totalWidthMm, totalHeightMm, postWidthMm, pieces, columnLabels, spineLeftXMm: spineLeftX };
 }

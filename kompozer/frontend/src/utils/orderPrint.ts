@@ -122,7 +122,7 @@ async function drawSchemaPage(
   terminalSelections: TerminalSelection[],
   category: Category | null,
 ): Promise<void> {
-  const geometry = computeAssemblyGeometry(columnPlan, columnDesigns, terminalSelections);
+  const geometry = computeAssemblyGeometry(category, columnPlan, columnDesigns, terminalSelections);
 
   drawSectionTitle(doc, title || 'Configuration', MARGIN_MM, MARGIN_MM, 16);
 
@@ -148,10 +148,10 @@ async function drawSchemaPage(
     doc.setFontSize(7);
     doc.setTextColor(0, 0, 0);
     if (piece.kind === 'shelf') {
-      // Width of this shelf (piece.widthMm already equals the column's shelf width).
+      // Real length of this shelf.
       // QUADRO only: append the shelf role sigla (N/B/I) — legend explains it.
       const roleSuffix = category === 'QUADRO' && piece.role ? ` · ${SHELF_ROLE_LETTER[piece.role]}` : '';
-      doc.text(`L = ${formatCm(piece.widthMm)}${roleSuffix}`, x + w / 2, y - 1, { align: 'center' });
+      doc.text(`L = ${formatCm(piece.lengthMm ?? piece.widthMm)}${roleSuffix}`, x + w / 2, y - 1, { align: 'center' });
     } else {
       // Measurement of this foot/upright/terminal segment, next to the piece.
       doc.text(formatCm(piece.topMm - piece.bottomMm), x + w + 0.8, y + h / 2, { baseline: 'middle' });

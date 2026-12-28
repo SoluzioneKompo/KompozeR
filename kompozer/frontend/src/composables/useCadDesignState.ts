@@ -168,6 +168,7 @@ export function useCadDesignState(
   /** Realistic 2D assembly geometry (feet/uprights/terminals/shelves) for the schema panel. */
   const assembly = computed(() =>
     computeAssemblyGeometry(
+      selected.value?.category ?? null,
       selected.value?.columnPlan ?? (canEditColumns.value ? draftPlan.value : null),
       selected.value?.columnDesigns,
       selected.value?.terminalSelections,
