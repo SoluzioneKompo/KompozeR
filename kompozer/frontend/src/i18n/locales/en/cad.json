@@ -71,7 +71,7 @@
   },
   "designStep": {
     "columnLabel": "Column {n}",
-    "currentLevels": "Shelf heights from the floor",
+    "currentLevels": "Height of the piece below each shelf",
     "firstLevelLabel": "First shelf: height from the floor ({type})",
     "nextLevelLabel": "Next shelf: space above the last one ({type})",
     "selectHeightAriaLabel": "Height to add to column {n}",

@@ -71,7 +71,7 @@
   },
   "designStep": {
     "columnLabel": "Colonna {n}",
-    "currentLevels": "Altezze dei ripiani da terra",
+    "currentLevels": "Altezza del pezzo sotto ogni ripiano",
     "firstLevelLabel": "Primo ripiano: altezza da terra ({type})",
     "nextLevelLabel": "Prossimo ripiano: spazio sopra l'ultimo ({type})",
     "selectHeightAriaLabel": "Altezza da aggiungere alla colonna {n}",

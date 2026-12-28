@@ -722,7 +722,7 @@ body:has(.cad-workspace) .toast-host {
   }
 
   .cad-workspace .cad-stage__viewport {
-    padding: 64px 20px 6px 64px;
+    padding: 64px 48px 6px 64px;
   }
 
   .cad-workspace .cad-tools {

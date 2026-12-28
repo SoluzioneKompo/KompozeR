@@ -17,7 +17,7 @@ const EMPTY_COLUMN_HEIGHT_MM = 900;
 /** Room below the floor line for the column labels (px). */
 const LABELS_HEIGHT_PX = 44;
 const MIN_LABEL_WIDTH_PX = 38;
-const MIN_LABEL_HEIGHT_PX = 18;
+const MIN_LABEL_HEIGHT_PX = 8;
 const MAX_ZOOM = 4;
 
 const props = defineProps<{
@@ -81,23 +81,24 @@ const layout = computed(() => {
 
 const pieces = computed(() => {
   const { scale, originX, floorY } = layout.value;
-  const shelves = props.assembly.pieces.filter((piece) => piece.kind === 'shelf');
-  /** A shelf height is written only where it fits below the next shelf of the column. */
-  const hasLabel = (shelf: AssemblyPiece): boolean =>
-    shelf.widthMm * scale >= MIN_LABEL_WIDTH_PX &&
-    !shelves.some(
-      (other) =>
-        other.xMm === shelf.xMm &&
-        other.bottomMm > shelf.bottomMm &&
-        (other.bottomMm - shelf.topMm) * scale < MIN_LABEL_HEIGHT_PX,
-    );
+  const { spineLeftXMm } = props.assembly;
+  /**
+   * Feet, uprights and terminals carry their own height, written to the right of
+   * the post. Posts are split at every shelf of both neighbouring columns, so
+   * the text never crosses a shelf.
+   */
+  const hasLabel = (piece: AssemblyPiece): boolean => {
+    if (piece.kind === 'shelf' || (piece.topMm - piece.bottomMm) * scale < MIN_LABEL_HEIGHT_PX) return false;
+    const nextSpineXMm = spineLeftXMm[spineLeftXMm.indexOf(piece.xMm) + 1];
+    return nextSpineXMm == null || (nextSpineXMm - piece.xMm - POST_WIDTH_MM) * scale >= MIN_LABEL_WIDTH_PX;
+  };
   return props.assembly.pieces.map((piece) => ({
     kind: piece.kind,
     x: originX + piece.xMm * scale,
     y: floorY - piece.topMm * scale,
     width: piece.widthMm * scale,
     height: (piece.topMm - piece.bottomMm) * scale,
-    label: piece.kind === 'shelf' && hasLabel(piece) ? formatCm(piece.bottomMm) : '',
+    label: hasLabel(piece) ? formatCm(piece.topMm - piece.bottomMm) : '',
   }));
 });
 
@@ -178,7 +179,7 @@ async function setZoom(value: number): Promise<void> {
                 :width="piece.width"
                 :height="piece.height"
               />
-              <text v-if="piece.label" class="cad-piece__label" :x="piece.x + piece.width / 2" :y="piece.y - 5" text-anchor="middle">{{ piece.label }}</text>
+              <text v-if="piece.label" class="cad-piece__label" :x="piece.x + piece.width + 5" :y="piece.y + piece.height / 2" dominant-baseline="central">{{ piece.label }}</text>
             </template>
           </g>
           <rect v-if="activeSpine" class="cad-spine-highlight" v-bind="activeSpine" rx="4" />

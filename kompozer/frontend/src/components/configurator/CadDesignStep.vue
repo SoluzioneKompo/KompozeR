@@ -4,6 +4,7 @@ import { computed } from 'vue';
 import { useI18n } from 'vue-i18n';
 import type { NextOption } from '@/types/cad';
 import type { BlockedColumnHint } from '@/composables/useCadDesignState';
+import { SHELF_THICKNESS_MM } from '@/utils/cadAssembly';
 import { formatCm } from '@/utils/cadFormat';
 import { typeLabel } from '@/utils/catalogGrouping';
 import type { ShelfRole } from '@/utils/shelfRoleResolver';
@@ -31,6 +32,10 @@ const emit = defineEmits<{
 const { t } = useI18n();
 
 const levels = computed(() => props.columns.find((column) => column.index === props.activeColumn)?.levels ?? []);
+/** Each shelf with the height of the piece below it, as chosen when adding it. */
+const shelves = computed(() =>
+  levels.value.map((level, i) => ({ level, gapMm: i === 0 ? level : level - levels.value[i - 1] - SHELF_THICKNESS_MM })),
+);
 const hasBridge = computed(() => props.options.some((option) => option.kind === 'bridge'));
 
 function optionLabel(option: NextOption): string {
@@ -53,8 +58,8 @@ function optionLabel(option: NextOption): string {
   />
 
   <ul v-if="levels.length > 0" class="cad-levels" :aria-label="t('cad.designStep.currentLevels')">
-    <li v-for="level in levels" :key="level">
-      {{ formatCm(level) }}
+    <li v-for="{ level, gapMm } in shelves" :key="level">
+      {{ formatCm(gapMm) }}
       <span v-if="shelfRoleFor(activeColumn, level) !== 'NORMALE'" class="cad-role">{{ t(`cad.designStep.role.${shelfRoleFor(activeColumn, level)}`) }}</span>
     </li>
   </ul>
